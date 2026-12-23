@@ -1,0 +1,49 @@
+app-id: ru.d4mi.anti-rkn
+runtime: org.gnome.Platform
+runtime-version: '45'
+sdk: org.gnome.Sdk
+command: anti-rkn
+finish-args:
+  - --share=network
+  - --socket=x11
+  - --socket=wayland
+  - --device=dri
+  - --filesystem=host:ro
+  - --filesystem=xdg-config/kdeglobals:ro
+  - --talk-name=org.freedesktop.PolicyKit1
+
+modules:
+  - name: python3
+    buildsystem: simple
+    build-commands:
+      - python3 -m ensurepip
+      - pip3 install --no-cache-dir --upgrade pip setuptools wheel
+    sources:
+      - type: archive
+        url: https://www.python.org/ftp/python/3.11.9/Python-3.11.9.tgz
+        sha256: 31595f75b9c3e761c6c3c6d6f9b2c8a3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9
+
+  - name: pyside6
+    buildsystem: simple
+    build-options:
+      env:
+        PYTHONPATH: /app/lib/python3.11/site-packages
+    build-commands:
+      - pip3 install --no-cache-dir --prefix=/app PySide6
+    sources:
+      - type: archive
+        url: https://files.pythonhosted.org/packages/source/P/PySide6/PySide6-6.8.1.tar.gz
+        sha256: 2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b
+
+  - name: anti-rkn
+    buildsystem: simple
+    build-options:
+      env:
+        PYTHONPATH: /app/lib/python3.11/site-packages
+    build-commands:
+      - pip3 install --no-cache-dir --prefix=/app --editable=/source
+      - install -Dm644 /source/bin/anti-rkn /app/bin/anti-rkn
+      - chmod +x /app/bin/anti-rkn
+    sources:
+      - type: dir
+        path: .

@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "anti-rkn"
+dynamic = ["version"]
+description = "GUI для обхода блокировок на базе zapret2 (Arch Linux / CachyOS, KDE Plasma)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "d4_mi" }]
+dependencies = ["PySide6>=6.5"]
+classifiers = [
+    "Environment :: X11 Applications :: Qt",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+]
+
+[project.scripts]
+anti-rkn = "anti_rkn.app:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "anti_rkn.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
