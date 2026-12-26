@@ -1,21 +1,49 @@
 # Svoboda
 
 GUI для обхода блокировок на базе [zapret2](https://github.com/bol-van/zapret2) (bol-van) для Arch Linux / CachyOS (KDE Plasma).
-Создано, чтобы интернет стал хоть чуточку свободнее. Авторы: d4_mi и Claude (Anthropic). Лицензия: [MIT](LICENSE).
+Создано, чтобы интернет стал хоть чуточку свободнее.
+
+> [!WARNING]
+> **Это вайбкодинговый проект!** Код в основном написан нейросетями и проверен лишь частично. Возможны
+> ошибки, неожиданное поведение и проблемы с безопасностью. Используйте осознанно, проверяйте код
+> и соблюдайте законодательство вашей страны.
+
+Авторы: **d4_mi** ([neyad4mi](https://github.com/neyad4mi)) и **группа нейросетей** — Claude (Anthropic),
+GigaChat 3 Ultra (Сбер) и DeepSeek. Лицензия: [MIT](LICENSE).
 
 Программа не содержит собственных методов обхода: она управляет zapret2, blockcheckw и tg-ws-proxy, которые
 скачиваются из официальных репозиториев GitHub, а привилегированные действия выполняет через `pkexec`.
-Код написан ИИ и проверен лишь частично — используйте осознанно и соблюдайте законодательство вашей страны.
 
-## Запуск
+## Установка
+
+### Flatpak (рекомендуется, любой дистрибутив)
+
+Скопируйте команды целиком в терминал:
 
 ```sh
-sudo pacman -S --needed pyside6 polkit curl
-./bin/svoboda            # из клона репозитория
-python -m svoboda        # то же самое, если src/ в PYTHONPATH
+flatpak remote-add --if-not-exists --user flathub https://flathub.org/repo/flathub.flatpakrepo
+flatpak install --user -y flathub org.kde.Platform/x86_64/6.11
+curl -fL -o /tmp/svoboda.flatpak https://github.com/neyad4mi/Svoboda/releases/latest/download/svoboda.flatpak
+flatpak install --user -y --bundle /tmp/svoboda.flatpak
+flatpak run ru.d4mi.svoboda
 ```
 
-### Flatpak
+Для запуска из меню приложений найдите **Svoboda**. Приложению всё равно нужен установленный на хосте
+`zapret2` (его можно поставить из вкладки «Установка» в самой программе) и подтверждение `pkexec`.
+
+### Arch Linux / CachyOS (из исходников)
+
+```sh
+sudo pacman -S --needed git pyside6 polkit curl
+git clone https://github.com/neyad4mi/Svoboda.git
+cd Svoboda
+./bin/svoboda
+```
+
+### Сборка Flatpak вручную
+
+Манифест `svoboda.yaml` рассчитан на `org.kde.Platform` / `org.kde.Sdk` 6.11 и ставит PySide6 из
+закреплённых колёс с проверкой SHA-256. Метаданные приложения лежат в `data/`.
 
 Манифест `svoboda.yaml` рассчитан на `org.kde.Platform` / `org.kde.Sdk` 6.11 и ставит PySide6 из
 закреплённых колёс с проверкой SHA-256. Метаданные приложения лежат в `data/`.
