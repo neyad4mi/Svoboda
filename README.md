@@ -61,6 +61,30 @@ modprobe, pkexec). Они вызываются на хосте через `flatp
 zapret2 и подтверждение pkexec. Временные файлы кладутся в `~/.var/app/ru.d4mi.svoboda/data/svoboda/tmp`,
 чтобы root-скрипты на хосте могли их читать. Сборка Flatpak и тесты запускаются в CI (`.github/workflows/flatpak.yml`).
 
+## Благодарности и использованные проекты
+
+Свобода не существовала бы без этих людей и их проектов. Огромная благодарность их авторам и сообществам —
+мы очень уважаем их труд.
+
+- **[zapret / zapret2](https://github.com/bol-van/zapret2)** (**bol-van**) — ядро обхода DPI: `nfqws2`,
+  `blockcheck2` и методика подбора стратегий. Спасибо за фундамент, на котором всё держится.
+- **[blockcheckw](https://github.com/rcd27/blockcheckw)** (**rcd27**) — быстрый параллельный поиск и проверка
+  стратегий поверх `blockcheck2`. Спасибо за скорость и удобный поток результатов.
+- **[tg-ws-proxy-rs](https://github.com/valnesfjord/tg-ws-proxy-rs)** (**valnesfjord**) — локальный прокси для
+  Telegram (Rust-порт, MIT). Спасибо за лёгкий и надёжный прокси.
+- **[tg-ws-proxy](https://github.com/Flowseal/tg-ws-proxy)** (**Flowseal**) — оригинальный проект и идея
+  локального прокси Telegram. Спасибо за основу.
+- **[Qt for Python / PySide6](https://doc.qt.io/qtforpython-6/)** (**Qt Group**) и
+  **[PyQt6](https://riverbankcomputing.com/software/pyqt/)** (**Riverbank Computing**) — графический интерфейс.
+  Спасибо за отличный инструментарий.
+- **[Python](https://www.python.org/)** (**Python Software Foundation**) — язык, на котором написано приложение.
+  Спасибо за экосистему.
+- **[Flatpak](https://flatpak.org/)** и **[KDE](https://www.kde.org/)** — упаковка и окружение
+  `org.kde.Platform`. Спасибо за удобную доставку приложений в Linux.
+
+Поддержка и внимание к этим проектам — лучшая благодарность их авторам: ставьте звёзды, сообщайте об ошибках
+и помогайте развитию.
+
 ## Устройство кода
 
 Правило одно: **логика не знает про Qt, окно не содержит логики поиска и установки**.
