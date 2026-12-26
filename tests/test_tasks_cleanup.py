@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 from . import conftest_path  # noqa: F401
-from anti_rkn.ui.tasks import RootTasksMixin
+from svoboda.ui.tasks import RootTasksMixin
 
 
 def make_mixin():
@@ -26,7 +26,7 @@ def make_mixin():
 class TempHelpers(unittest.TestCase):
     def test_mkstemp_tracked_and_drop(self):
         o = make_mixin()
-        fd, p = o._mkstemp("anti-rkn-test-", ".tmp")
+        fd, p = o._mkstemp("svoboda-test-", ".tmp")
         with os.fdopen(fd, "w") as f:
             f.write("x")
         self.assertTrue(Path(p).exists())
@@ -37,7 +37,7 @@ class TempHelpers(unittest.TestCase):
 
     def test_mkdtemp_tracked_and_drop(self):
         o = make_mixin()
-        d = o._mkdtemp("anti-rkn-test-")
+        d = o._mkdtemp("svoboda-test-")
         (Path(d) / "f").write_text("x", encoding="utf-8")
         self.assertIn(d, o._temp_paths)
         o._drop_tmp(d)
@@ -46,18 +46,18 @@ class TempHelpers(unittest.TestCase):
 
     def test_drop_missing_is_safe(self):
         o = make_mixin()
-        o._drop_tmp("/nonexistent/anti-rkn-test-xyz")
+        o._drop_tmp("/nonexistent/svoboda-test-xyz")
         o._forget_tmp(None)
         o._track_tmp(None)
         self.assertEqual(o._temp_paths, set())
 
     def test_cleanup_idle_removes_all_and_resets(self):
         o = make_mixin()
-        sd = o._mkdtemp("anti-rkn-stop-")
+        sd = o._mkdtemp("svoboda-stop-")
         o._stopdir = sd
         o._bcw_tmp = o._mkdtemp("zapret2-bcw-")
         o.tmpdl = o._mkdtemp("zapret2-dl-")
-        fd, sp = o._mkstemp("anti-rkn-")
+        fd, sp = o._mkstemp("svoboda-")
         os.close(fd)
         o._script = sp
         o.busy = False
@@ -76,9 +76,9 @@ class TempHelpers(unittest.TestCase):
 
     def test_cleanup_busy_stops_root_and_keeps_stopdir_for_it(self):
         o = make_mixin()
-        sd = o._mkdtemp("anti-rkn-stop-")
+        sd = o._mkdtemp("svoboda-stop-")
         o._stopdir = sd
-        fd, other = o._mkstemp("anti-rkn-")
+        fd, other = o._mkstemp("svoboda-")
         os.close(fd)
         o.busy = True
         o._cleanup_temps()

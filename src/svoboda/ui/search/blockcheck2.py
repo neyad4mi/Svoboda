@@ -127,7 +127,7 @@ class Blockcheck2Mixin:
             QMessageBox.warning(self, "blockcheck2", f"Неверные переменные blockcheck2: {e}")
             return
         jobs = [(k, d) for k in sel for d in SERVICES[k]["bc_domains"]]
-        self._stopdir = self._mkdtemp("anti-rkn-stop-")
+        self._stopdir = self._mkdtemp("svoboda-stop-")
         s = self.head() + 'WAS=0; systemctl is-active --quiet "$SVC" && WAS=1\n'
         s += 'systemctl stop "$SVC" 2>/dev/null\n'
         s += "post_fix() {\n" + POST_BASE + post + "\n:\n}\n"

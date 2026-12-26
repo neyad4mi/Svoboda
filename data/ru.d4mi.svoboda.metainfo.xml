@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>ru.d4mi.anti-rkn</id>
+  <id>ru.d4mi.svoboda</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
-  <name>anti-rkn</name>
+  <name>Svoboda</name>
   <summary>GUI для обхода блокировок на базе zapret2</summary>
   <developer id="ru.d4mi">
     <name>d4_mi</name>
   </developer>
-  <url type="homepage">https://github.com/d4mi/anti-rkn</url>
-  <url type="bugtracker">https://github.com/d4mi/anti-rkn/issues</url>
+  <url type="homepage">https://github.com/d4mi/Svoboda</url>
+  <url type="bugtracker">https://github.com/d4mi/Svoboda/issues</url>
   <description>
-    <p>Графическая оболочка anti-rkn управляет обходом DPI-блокировок на базе zapret2
+    <p>Графическая оболочка Svoboda управляет обходом DPI-блокировок на базе zapret2
       (nfqws2, blockcheck2, blockcheckw) и локальным прокси Telegram (tg-ws-proxy).</p>
     <ul>
       <li>Диагностика сети: DNS, VPN, файрвол, конфликтующие средства обхода.</li>
@@ -25,9 +25,9 @@
       через pkexec на хосте, а сторонние компоненты скачиваются из официальных репозиториев GitHub.
     </p>
   </description>
-  <launchable type="desktop-id">ru.d4mi.anti-rkn.desktop</launchable>
+  <launchable type="desktop-id">ru.d4mi.svoboda.desktop</launchable>
   <provides>
-    <binary>anti-rkn</binary>
+    <binary>svoboda</binary>
   </provides>
   <categories>
     <category>Network</category>

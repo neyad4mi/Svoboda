@@ -1,8 +1,8 @@
-app-id: ru.d4mi.anti-rkn
+app-id: ru.d4mi.svoboda
 runtime: org.kde.Platform
 runtime-version: '6.11'
 sdk: org.kde.Sdk
-command: anti-rkn
+command: svoboda
 finish-args:
   - --share=network
   - --socket=wayland
@@ -32,13 +32,13 @@ modules:
         url: https://files.pythonhosted.org/packages/09/5d/9312919bf4b9697d55eab81345e7e549e0d45f0414452ef7624782f5721e/shiboken6-6.12.1-cp310-abi3-manylinux_2_34_x86_64.whl
         sha256: d03e14ac31e1c14929ac3962120000165a14d87ffef518c6b06457786c1b6f03
 
-  - name: anti-rkn
+  - name: svoboda
     buildsystem: simple
     build-commands:
       - pip3 install --no-cache-dir --no-index --no-deps --no-build-isolation --prefix=/app .
-      - install -Dm644 data/ru.d4mi.anti-rkn.desktop /app/share/applications/ru.d4mi.anti-rkn.desktop
-      - install -Dm644 data/ru.d4mi.anti-rkn.metainfo.xml /app/share/metainfo/ru.d4mi.anti-rkn.metainfo.xml
-      - install -Dm644 data/ru.d4mi.anti-rkn.svg /app/share/icons/hicolor/scalable/apps/ru.d4mi.anti-rkn.svg
+      - install -Dm644 data/ru.d4mi.svoboda.desktop /app/share/applications/ru.d4mi.svoboda.desktop
+      - install -Dm644 data/ru.d4mi.svoboda.metainfo.xml /app/share/metainfo/ru.d4mi.svoboda.metainfo.xml
+      - install -Dm644 data/ru.d4mi.svoboda.svg /app/share/icons/hicolor/scalable/apps/ru.d4mi.svoboda.svg
     sources:
       - type: dir
         path: .
@@ -48,4 +48,4 @@ modules:
           - tests
           - build-dir
           - repo
-          - anti-rkn.yaml
+          - svoboda.yaml

@@ -6,8 +6,8 @@ from pathlib import Path
 from unittest import mock
 
 from . import conftest_path  # noqa: F401
-from anti_rkn import settings
-from anti_rkn.constants import DEFAULTS
+from svoboda import settings
+from svoboda.constants import DEFAULTS
 
 
 class Migrate(unittest.TestCase):

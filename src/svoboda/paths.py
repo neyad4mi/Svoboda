@@ -3,7 +3,7 @@ import os
 import tempfile
 from pathlib import Path
 
-APP = "anti-rkn"
+APP = "svoboda"
 LEGACY_APP = "zapret2-launcher"          # прежнее имя: настройки подхватываются при первом запуске
 
 
@@ -24,7 +24,7 @@ OLD_CFG_PATH = _CONFIG_HOME / LEGACY_APP / "settings.json"
 TGP_DIR = DATA_DIR / "tg-ws-proxy"
 TGP_BIN = TGP_DIR / "tg-ws-proxy"
 TGP_ENV = CONFIG_DIR / "tg-proxy.env"
-TGP_UNIT_NAME = "anti-rkn-tg-proxy.service"
+TGP_UNIT_NAME = "svoboda-tg-proxy.service"
 
 
 def in_flatpak():
@@ -42,7 +42,7 @@ TGP_UNIT = _tgp_unit()
 
 
 def prepare_runtime():
-    """Готовит окружение запуска. В Flatpak временные файлы кладём в ~/.var/app/<id>/data/anti-rkn/tmp:
+    """Готовит окружение запуска. В Flatpak временные файлы кладём в ~/.var/app/<id>/data/svoboda/tmp:
     этот путь виден и на хосте, поэтому root-скрипты (pkexec) могут читать скачанные архивы и рабочие каталоги."""
     if not in_flatpak():
         return

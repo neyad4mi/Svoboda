@@ -40,7 +40,7 @@ DPI_UNIT = re.compile(r"^(zapret(?!2)|tpws|nfqws|byedpi|ciadpi|spoofdpi|dpi-tunn
 DPI_PROCS = ("nfqws", "tpws", "ciadpi", "spoofdpi", "byedpi")
 
 
-DNS_DROPIN = "/etc/systemd/resolved.conf.d/anti-rkn.conf"
+DNS_DROPIN = "/etc/systemd/resolved.conf.d/svoboda.conf"
 
 
 DNS_DROPIN_OLD = "/etc/systemd/resolved.conf.d/zapret2-launcher.conf"

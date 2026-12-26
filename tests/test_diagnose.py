@@ -1,7 +1,7 @@
 import unittest
 
 from . import conftest_path  # noqa: F401
-from anti_rkn.core.diagnose import explain_staged, is_bogon
+from svoboda.core.diagnose import explain_staged, is_bogon
 
 
 class Bogon(unittest.TestCase):

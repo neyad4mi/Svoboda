@@ -6,8 +6,8 @@ from pathlib import Path
 from unittest import mock
 
 from . import conftest_path  # noqa: F401
-from anti_rkn.core import releases
-from anti_rkn.core.releases import BCW_BIN, bcw_install_sh, pick_asset, verified_copy_sh
+from svoboda.core import releases
+from svoboda.core.releases import BCW_BIN, bcw_install_sh, pick_asset, verified_copy_sh
 
 SHA = "a" * 64
 

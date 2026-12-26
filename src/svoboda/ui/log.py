@@ -33,7 +33,7 @@ class LogMixin:
         self.log_view.appendPlainText(f"[{time.strftime('%H:%M:%S')}] {text}")
 
     def save_log(self):
-        p, _ = QFileDialog.getSaveFileName(self, "Сохранить журнал", "anti-rkn.log")
+        p, _ = QFileDialog.getSaveFileName(self, "Сохранить журнал", "svoboda.log")
         if p:
             Path(p).write_text(self.log_view.toPlainText(), encoding="utf-8")
 

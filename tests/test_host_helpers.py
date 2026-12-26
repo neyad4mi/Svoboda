@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 from . import conftest_path  # noqa: F401
-from anti_rkn import shell
+from svoboda import shell
 
 
 class HostHelpers(unittest.TestCase):
@@ -25,7 +25,7 @@ class HostHelpers(unittest.TestCase):
             self.assertEqual(shell.host_read(p), "привет\n")
             self.assertEqual(p.stat().st_mode & 0o777, 0o600)
             self.assertTrue(shell.host_tool("sh"))
-            self.assertFalse(shell.host_tool("anti-rkn-no-such-tool-xyz"))
+            self.assertFalse(shell.host_tool("svoboda-no-such-tool-xyz"))
 
     def test_host_argv_prepends_spawn_only_in_flatpak(self):
         with mock.patch.object(shell, "in_flatpak", return_value=False):
@@ -37,7 +37,7 @@ class HostHelpers(unittest.TestCase):
     def test_host_which(self):
         with mock.patch.object(shell, "in_flatpak", return_value=False):
             self.assertIsNotNone(shell.host_which("sh"))
-            self.assertIsNone(shell.host_which("anti-rkn-no-such-tool-xyz"))
+            self.assertIsNone(shell.host_which("svoboda-no-such-tool-xyz"))
         with mock.patch.object(shell, "in_flatpak", return_value=True), \
                 mock.patch.object(shell, "hsh", return_value=(0, "/usr/local/bin/blockcheckw")):
             self.assertEqual(shell.host_which("blockcheckw"), "/usr/local/bin/blockcheckw")
@@ -75,18 +75,18 @@ class HostHelpers(unittest.TestCase):
                 shell.host_write(self.tmp / "f", "x")
 
     def test_paths_flatpak_tgp_unit(self):
-        import anti_rkn.paths as paths
+        import svoboda.paths as paths
         with mock.patch.object(paths, "in_flatpak", return_value=True):
             unit = paths._tgp_unit()
             self.assertEqual(unit, Path.home() / ".config" / "systemd" / "user"
-                             / "anti-rkn-tg-proxy.service")
+                             / "svoboda-tg-proxy.service")
         with mock.patch.object(paths, "in_flatpak", return_value=False):
             unit = paths._tgp_unit()
             self.assertEqual(unit, paths._CONFIG_HOME / "systemd" / "user"
-                             / "anti-rkn-tg-proxy.service")
+                             / "svoboda-tg-proxy.service")
 
     def test_prepare_runtime_sets_tmpdir_in_flatpak(self):
-        import anti_rkn.paths as paths
+        import svoboda.paths as paths
         data = self.tmp / "data"
         with mock.patch.object(paths, "in_flatpak", return_value=True), \
                 mock.patch.object(paths, "DATA_DIR", data), \

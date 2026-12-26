@@ -1,4 +1,4 @@
-# anti-rkn
+# Svoboda
 
 GUI для обхода блокировок на базе [zapret2](https://github.com/bol-van/zapret2) (bol-van) для Arch Linux / CachyOS (KDE Plasma).
 Создано, чтобы интернет стал хоть чуточку свободнее. Авторы: d4_mi и Claude (Anthropic). Лицензия: [MIT](LICENSE).
@@ -11,26 +11,26 @@ GUI для обхода блокировок на базе [zapret2](https://git
 
 ```sh
 sudo pacman -S --needed pyside6 polkit curl
-./bin/anti-rkn            # из клона репозитория
-python -m anti_rkn        # то же самое, если src/ в PYTHONPATH
+./bin/svoboda            # из клона репозитория
+python -m svoboda        # то же самое, если src/ в PYTHONPATH
 ```
 
 ### Flatpak
 
-Манифест `anti-rkn.yaml` рассчитан на `org.kde.Platform` / `org.kde.Sdk` 6.11 и ставит PySide6 из
+Манифест `svoboda.yaml` рассчитан на `org.kde.Platform` / `org.kde.Sdk` 6.11 и ставит PySide6 из
 закреплённых колёс с проверкой SHA-256. Метаданные приложения лежат в `data/`.
 
 ```sh
 flatpak install flathub org.kde.Platform/x86_64/6.11 org.kde.Sdk/x86_64/6.11 org.flatpak.Builder
-flatpak run org.flatpak.Builder --force-clean --repo=repo build-dir anti-rkn.yaml
-flatpak build-bundle repo anti-rkn.flatpak ru.d4mi.anti-rkn master
-flatpak install --user --bundle anti-rkn.flatpak
+flatpak run org.flatpak.Builder --force-clean --repo=repo build-dir svoboda.yaml
+flatpak build-bundle repo svoboda.flatpak ru.d4mi.svoboda master
+flatpak install --user --bundle svoboda.flatpak
 ```
 
 В песочнице приложение не имеет прямого доступа к `/etc`, `/proc` и системным утилитам (systemctl, nft, ip,
 modprobe, pkexec). Они вызываются на хосте через `flatpak-spawn --host` (нужно разрешение
 `--talk-name=org.freedesktop.Flatpak`), поэтому для работы обхода всё равно нужен установленный на хосте
-zapret2 и подтверждение pkexec. Временные файлы кладутся в `~/.var/app/ru.d4mi.anti-rkn/data/anti-rkn/tmp`,
+zapret2 и подтверждение pkexec. Временные файлы кладутся в `~/.var/app/ru.d4mi.svoboda/data/svoboda/tmp`,
 чтобы root-скрипты на хосте могли их читать. Сборка Flatpak и тесты запускаются в CI (`.github/workflows/flatpak.yml`).
 
 ## Устройство кода
@@ -38,7 +38,7 @@ zapret2 и подтверждение pkexec. Временные файлы кл
 Правило одно: **логика не знает про Qt, окно не содержит логики поиска и установки**.
 
 ```
-src/anti_rkn/
+src/svoboda/
 ├── constants.py       сервисы, пресеты стратегий, настройки по умолчанию
 ├── paths.py           пути (XDG): настройки, данные, кэш, unit пользователя; prepare_runtime() для Flatpak
 ├── settings.py        загрузка/сохранение настроек, миграция версий
@@ -90,6 +90,6 @@ python3 -m unittest discover -s tests -t . -v
 Проверка метаданных Flatpak:
 
 ```sh
-appstreamcli validate --no-net data/ru.d4mi.anti-rkn.metainfo.xml
-desktop-file-validate data/ru.d4mi.anti-rkn.desktop
+appstreamcli validate --no-net data/ru.d4mi.svoboda.metainfo.xml
+desktop-file-validate data/ru.d4mi.svoboda.desktop
 ```

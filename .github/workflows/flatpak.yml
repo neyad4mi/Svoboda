@@ -40,11 +40,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
         with:
-          bundle: anti-rkn.flatpak
-          manifest-path: anti-rkn.yaml
+          bundle: svoboda.flatpak
+          manifest-path: svoboda.yaml
           cache-key: flatpak-builder-${{ github.sha }}
       - name: Upload Flatpak bundle
         uses: actions/upload-artifact@v4
         with:
-          name: anti-rkn-flatpak
-          path: anti-rkn.flatpak
+          name: svoboda-flatpak
+          path: svoboda.flatpak

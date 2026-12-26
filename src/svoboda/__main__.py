@@ -1,4 +1,4 @@
-"""Запуск: python -m anti_rkn"""
+"""Запуск: python -m svoboda"""
 from .app import main
 
 if __name__ == "__main__":

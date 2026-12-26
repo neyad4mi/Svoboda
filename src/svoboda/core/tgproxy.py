@@ -109,7 +109,7 @@ def tgp_write_config(port, secret, fallbacks):
     os.chmod(TGP_ENV, 0o600)
     host_write(
         TGP_UNIT,
-        "[Unit]\nDescription=anti-rkn: локальный прокси Telegram (tg-ws-proxy)\nAfter=network-online.target\n\n"
+        "[Unit]\nDescription=Svoboda: локальный прокси Telegram (tg-ws-proxy)\nAfter=network-online.target\n\n"
         f'[Service]\nExecStart="{TGP_BIN}" --host 127.0.0.1 --port {int(port)} --link-ip 127.0.0.1 --default-domains\n'
         f"EnvironmentFile={TGP_ENV}\nRestart=on-failure\nRestartSec=5\n\n[Install]\nWantedBy=default.target\n",
         mode=0o644)

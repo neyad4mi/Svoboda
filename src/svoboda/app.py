@@ -13,10 +13,10 @@ from .ui.window import Main
 def main():
     prepare_runtime()
     app = QApplication(sys.argv)
-    app.setApplicationName("anti-rkn")
-    app.setApplicationDisplayName("anti-rkn")
+    app.setApplicationName("svoboda")
+    app.setApplicationDisplayName("Svoboda")
     app.setApplicationVersion(__version__)
-    app.setDesktopFileName("ru.d4mi.anti-rkn")
+    app.setDesktopFileName("ru.d4mi.svoboda")
     app.setQuitOnLastWindowClosed(False)
     init_bus()
     win = Main(app, load_settings())

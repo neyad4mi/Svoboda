@@ -42,7 +42,7 @@ class InstallMixin:
 
     def startup_check(self):
         if self.st["services"] is None:      # первый запуск: к чему нужен доступ?
-            sel = self.ask_services("Добро пожаловать в anti-rkn",
+            sel = self.ask_services("Добро пожаловать в Svoboda",
                                     "Что вы хотите разблокировать? Программа подберёт способ обхода именно для "
                                     "выбранных сервисов — так быстрее. Изменить выбор можно позже в «Настройках».",
                                     "Продолжить", preset=list(SERVICES))
@@ -78,20 +78,20 @@ class InstallMixin:
                 lines.append(f"• zapret2 установлен и работает (служба «{self.st['service']}»)")
             if other:
                 lines.append("• другие средства обхода DPI: " + ", ".join(other))
-            k = self.choose("anti-rkn", "Найден уже работающий обход блокировок:\n\n" + "\n".join(lines)
+            k = self.choose("Svoboda", "Найден уже работающий обход блокировок:\n\n" + "\n".join(lines)
                             + "\n\nЧто сделать?",
                             [("stop", "Остановить", "normal"),
                              ("reinstall", "Переустановить" if s["installed"] else "Установить zapret2 (остановив найденное)",
                               "normal"),
                              ("keep", "Оставить как есть", "primary")])
         elif s["installed"]:
-            k = self.choose("anti-rkn", "zapret2 установлен, но служба не запущена.",
+            k = self.choose("Svoboda", "zapret2 установлен, но служба не запущена.",
                             [("start", "Запустить", "primary"),
                              ("auto", "Автонастройка", "normal"),
                              ("reinstall", "Переустановить", "normal"),
                              ("remove", "Удалить", "danger")])
         else:
-            k = self.choose("anti-rkn", "zapret2 не найден. Установить сейчас?",
+            k = self.choose("Svoboda", "zapret2 не найден. Установить сейчас?",
                             [("install", "Установить и настроить автоматически", "primary")])
         if k == "stop":
             self._stop_running(s)

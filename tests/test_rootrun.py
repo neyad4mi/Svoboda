@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 from . import conftest_path  # noqa: F401
-from anti_rkn.core import rootrun
+from svoboda.core import rootrun
 
 
 @unittest.skipUnless(all(shutil.which(x) for x in ("sh", "mktemp", "sha256sum")), "нужны sh, mktemp, sha256sum")

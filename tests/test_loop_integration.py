@@ -12,8 +12,8 @@ import unittest
 from pathlib import Path
 
 from . import conftest_path  # noqa: F401
-from anti_rkn.core.scripts import BC_LOOP, BCW_LOOP
-from anti_rkn.shell import q
+from svoboda.core.scripts import BC_LOOP, BCW_LOOP
+from svoboda.shell import q
 
 BASH = shutil.which("bash")
 STUBS = Path(__file__).resolve().parent / "fixtures" / "stubs"
@@ -22,7 +22,7 @@ STUBS = Path(__file__).resolve().parent / "fixtures" / "stubs"
 @unittest.skipUnless(BASH, "нет bash")
 class LoopBase(unittest.TestCase):
     def setUp(self):
-        self.root = Path(tempfile.mkdtemp(prefix="anti-rkn-test-"))
+        self.root = Path(tempfile.mkdtemp(prefix="svoboda-test-"))
         self.addCleanup(shutil.rmtree, self.root, True)
         self.bin = self.root / "bin"
         self.bin.mkdir()

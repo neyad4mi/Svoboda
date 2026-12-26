@@ -1,4 +1,4 @@
-"""Главное окно anti-rkn."""
+"""Главное окно Svoboda."""
 
 from .qt import (QFont, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPalette, QTabWidget,
                  QTimer, QVBoxLayout, Qt)
@@ -71,7 +71,7 @@ class Main(
         self.b_stopbc.kind = "danger"
         self.b_stopbc.setVisible(False)
         self.b_skipbc.setVisible(False)
-        self.setWindowTitle("anti-rkn")
+        self.setWindowTitle("Svoboda")
 
         self.task = Task(self)
         self.task.line.connect(self._on_line)
@@ -90,7 +90,7 @@ class Main(
         root.setSpacing(8)
 
         head = QHBoxLayout()
-        self.title_lbl = QLabel("anti-<span style='font-weight:300'>rkn</span>")
+        self.title_lbl = QLabel("Svoboda")
         self.title_lbl.setObjectName("appTitle")
         tf = QFont()
         tf.setPointSize(20)

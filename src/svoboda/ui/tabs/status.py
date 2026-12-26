@@ -146,7 +146,7 @@ class StatusMixin:
         self.lbl_auto.setText("включён" if s["enabled"] else ("выключен" if s["unit"] else "служба не создана"))
         self.lbl_pid.setText(", ".join(s["pids"]) if s["pids"] else "—")
         if self.prev_active and not s["active"] and self.tray:
-            self.tray.showMessage("anti-rkn", "Служба zapret2 остановлена", QSystemTrayIcon.MessageIcon.Warning, 4000)
+            self.tray.showMessage("Svoboda", "Служба zapret2 остановлена", QSystemTrayIcon.MessageIcon.Warning, 4000)
         self.prev_active = s["active"]
         if not s["installed"]:
             self.pill.set_state("Не установлен", GRAY, False)

@@ -51,7 +51,7 @@ class AboutMixin:
             QMessageBox.warning(self, "Отчёт для багрепорта", f"Не удалось собрать отчёт: {e}")
             return
         p, _ = QFileDialog.getSaveFileName(self, "Сохранить отчёт для багрепорта",
-                                           "anti-rkn-report.txt", "Текст (*.txt)")
+                                           "svoboda-report.txt", "Текст (*.txt)")
         if not p:
             return
         try:

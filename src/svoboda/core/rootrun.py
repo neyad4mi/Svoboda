@@ -15,7 +15,7 @@ from ..shell import in_flatpak
 RUN_DIR = "/run"
 
 _RUNNER = r'''
-S=$(mktemp --suffix=.sh "@RUN@/anti-rkn-XXXXXX") || exit 1
+S=$(mktemp --suffix=.sh "@RUN@/svoboda-XXXXXX") || exit 1
 cat -- "$1" > "$S" || { rm -f "$S"; exit 1; }
 if ! echo "$2  $S" | sha256sum -c - >/dev/null 2>&1; then
   rm -f "$S"
@@ -36,7 +36,7 @@ def runner(run_dir=RUN_DIR):
 def write_script(script):
     """Записывает скрипт в личный временный файл (0600). Возвращает (путь, sha256 hex)."""
     data = script.encode("utf-8")
-    fd, path = tempfile.mkstemp(prefix="anti-rkn-", suffix=".sh")
+    fd, path = tempfile.mkstemp(prefix="svoboda-", suffix=".sh")
     with os.fdopen(fd, "wb") as f:
         f.write(data)
     return path, hashlib.sha256(data).hexdigest()
@@ -52,5 +52,5 @@ def pkexec_argv(path, digest, run_dir=RUN_DIR):
     return argv
 
 
-# Шаблон для pkill -f: процесс «sh /run/anti-rkn-XXXXXX.sh» (скрипт, запущенный обёрткой)
-CANCEL_PATTERN = r"[a]nti-rkn-[A-Za-z0-9_]+\.sh$"
+# Шаблон для pkill -f: процесс «sh /run/svoboda-XXXXXX.sh» (скрипт, запущенный обёрткой)
+CANCEL_PATTERN = r"[s]voboda-[A-Za-z0-9_]+\.sh$"

@@ -10,7 +10,7 @@ class TrayMixin:
         self.tray = None
         if not QSystemTrayIcon.isSystemTrayAvailable():
             return
-        icon = QIcon.fromTheme("ru.d4mi.anti-rkn",
+        icon = QIcon.fromTheme("ru.d4mi.svoboda",
                                QIcon.fromTheme("security-high",
                                                self.style().standardIcon(QStyle.StandardPixmap.SP_ComputerIcon)))
         self.setWindowIcon(icon)

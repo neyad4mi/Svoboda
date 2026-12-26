@@ -4,9 +4,9 @@ import unittest
 from unittest.mock import patch
 
 from . import conftest_path  # noqa: F401
-from anti_rkn.constants import TLS_PRESETS
-import anti_rkn.ui.search.blockcheckw as bcw_mod
-from anti_rkn.ui.search.blockcheckw import BlockcheckwMixin
+from svoboda.constants import TLS_PRESETS
+import svoboda.ui.search.blockcheckw as bcw_mod
+from svoboda.ui.search.blockcheckw import BlockcheckwMixin
 
 
 def arg(n):

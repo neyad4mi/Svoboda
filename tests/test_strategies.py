@@ -6,10 +6,10 @@ import unittest
 from pathlib import Path
 
 from . import conftest_path  # noqa: F401
-from anti_rkn.core.strategies import (clean_args, env_is_zero, extract_args, json_strategies,
+from svoboda.core.strategies import (clean_args, env_is_zero, extract_args, json_strategies,
                                       parse_blockcheck2_line, set_var, strategy_kind,
                                       text_strategies)
-from anti_rkn.shell import env_args
+from svoboda.shell import env_args
 
 
 class ExtractArgs(unittest.TestCase):
@@ -177,7 +177,7 @@ class SetVar(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("bash"), "нет bash")
     def test_sourced_values_roundtrip(self):
-        vals = ["$(touch /tmp/anti-rkn-pwn)", "`id`", 'a"b', r"\1x", "x\\", "$HOME", "a\nb", "\\$(id)"]
+        vals = ["$(touch /tmp/svoboda-pwn)", "`id`", 'a"b', r"\1x", "x\\", "$HOME", "a\nb", "\\$(id)"]
         tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, tmp, True)
         for i, val in enumerate(vals):

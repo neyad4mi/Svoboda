@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from . import conftest_path  # noqa: F401
-from anti_rkn.core import scripts
+from svoboda.core import scripts
 
 SHELL = shutil.which("bash") or shutil.which("sh")
 
@@ -45,10 +45,10 @@ class Layering(unittest.TestCase):
             "import sys\n"
             "for m in ('PySide6', 'PyQt6'): sys.modules[m] = None\n"
             f"sys.path.insert(0, {str(Path(conftest_path.__file__).resolve().parents[1] / 'src')!r})\n"
-            "import anti_rkn.constants, anti_rkn.paths, anti_rkn.shell, anti_rkn.net, anti_rkn.settings, anti_rkn.about\n"
-            "import anti_rkn.core.state, anti_rkn.core.scripts, anti_rkn.core.diagnose, anti_rkn.core.releases\n"
-            "import anti_rkn.core.strategies, anti_rkn.core.telegram, anti_rkn.core.tgproxy, anti_rkn.core.rootrun\n"
-            "import anti_rkn.core.report\n")
+            "import svoboda.constants, svoboda.paths, svoboda.shell, svoboda.net, svoboda.settings, svoboda.about\n"
+            "import svoboda.core.state, svoboda.core.scripts, svoboda.core.diagnose, svoboda.core.releases\n"
+            "import svoboda.core.strategies, svoboda.core.telegram, svoboda.core.tgproxy, svoboda.core.rootrun\n"
+            "import svoboda.core.report\n")
         r = subprocess.run(["python3", "-c", code], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
 

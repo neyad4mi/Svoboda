@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 from . import conftest_path  # noqa: F401
-from anti_rkn.core.strategies import (clean_args, json_strategies, parse_blockcheck2_line,
+from svoboda.core.strategies import (clean_args, json_strategies, parse_blockcheck2_line,
                                       strategy_kind, text_strategies)
 
 FIX = Path(__file__).resolve().parent / "fixtures"

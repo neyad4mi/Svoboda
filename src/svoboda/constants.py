@@ -1,7 +1,7 @@
 """Константы: сервисы, пресеты стратегий, настройки по умолчанию."""
 
 
-UA = "Mozilla/5.0 (X11; Linux x86_64) anti-rkn"
+UA = "Mozilla/5.0 (X11; Linux x86_64) Svoboda"
 
 
 SERVICES = {

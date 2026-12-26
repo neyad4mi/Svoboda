@@ -1,7 +1,7 @@
 import unittest
 
 from . import conftest_path  # noqa: F401
-from anti_rkn.core.telegram import tg_link, tg_parse
+from svoboda.core.telegram import tg_link, tg_parse
 
 SECRET = "ee0123456789abcdef0123456789abcdef"
 

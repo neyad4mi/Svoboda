@@ -67,7 +67,7 @@ def collect_report(st, log_text="", state=None, extra=None):
     zdir = str(st.get("zdir", "/opt/zapret2"))
     zinst = host_path_exists(zdir + "/install_easy.sh") or host_path_exists(zdir + "/blockcheck2.sh")
     lines = [
-        f"# anti-rkn {__version__} — отчёт для багрепорта",
+        f"# Svoboda {__version__} — отчёт для багрепорта",
         f"Время: {time.strftime('%Y-%m-%d %H:%M:%S %z')}",
         "",
         "## Окружение",

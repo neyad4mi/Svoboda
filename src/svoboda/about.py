@@ -1,6 +1,6 @@
 """Текст лицензии и страница «О программе» (без зависимости от Qt)."""
 
-from anti_rkn import __version__
+from svoboda import __version__
 
 
 LICENSE_TEXT = """MIT License
@@ -29,7 +29,7 @@ SOFTWARE.
 
 def about_html():
     return (
-        f"<h2>anti-rkn</h2><p>Версия {__version__} · GUI для обхода блокировок на Arch Linux / CachyOS (KDE Plasma)</p>"
+        f"<h2>Svoboda</h2><p>Версия {__version__} · GUI для обхода блокировок на Arch Linux / CachyOS (KDE Plasma)</p>"
         "<p><i>Создано, чтобы интернет стал хоть чуточку свободнее.</i></p>"
         "<h3>Создатели</h3><ul>"
         "<li><b>d4_mi</b> — идея, постановка задач, тестирование и направление проекта.</li>"

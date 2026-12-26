@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest import mock
 
 from . import conftest_path  # noqa: F401
-from anti_rkn.core import tgproxy
+from svoboda.core import tgproxy
 
 SECRET = "ab" * 16
 FALLBACK_SECRET = "cd" * 16

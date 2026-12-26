@@ -4,7 +4,7 @@ import json
 import unittest
 
 from . import conftest_path  # noqa: F401
-from anti_rkn.core.report import collect_report, redact, sanitize_settings
+from svoboda.core.report import collect_report, redact, sanitize_settings
 
 
 class Redact(unittest.TestCase):
@@ -53,7 +53,7 @@ class Report(unittest.TestCase):
                                              "unit": True, "pids": [], "foreign_units": [],
                                              "foreign_procs": []},
                              extra={"Qt": "PySide6"})
-        self.assertIn("# anti-rkn", txt)
+        self.assertIn("# Svoboda", txt)
         self.assertIn("## Окружение", txt)
         self.assertIn("## Состояние", txt)
         self.assertIn("## Настройки", txt)
