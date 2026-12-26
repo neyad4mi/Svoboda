@@ -8,8 +8,8 @@
   <developer id="ru.d4mi">
     <name>d4_mi</name>
   </developer>
-  <url type="homepage">https://github.com/d4mi/Svoboda</url>
-  <url type="bugtracker">https://github.com/d4mi/Svoboda/issues</url>
+  <url type="homepage">https://github.com/neyad4mi/Svoboda</url>
+  <url type="bugtracker">https://github.com/neyad4mi/Svoboda/issues</url>
   <description>
     <p>Графическая оболочка Svoboda управляет обходом DPI-блокировок на базе zapret2
       (nfqws2, blockcheck2, blockcheckw) и локальным прокси Telegram (tg-ws-proxy).</p>
