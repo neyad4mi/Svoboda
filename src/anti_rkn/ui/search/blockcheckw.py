@@ -3,20 +3,18 @@
 import json
 import os
 import re
-import shutil
-import tempfile
 import time
 from pathlib import Path
 
 from ..qt import QFileDialog, QMessageBox, QTimer
 
-from ...constants import QUIC_PRESETS, SERVICES, TAB_LOG, TLS_PRESETS
+from ...constants import BCW_WORK_MAX, FOUND_MAX, QUIC_PRESETS, SERVICES, TAB_LOG, TLS_PRESETS
 from ...core.diagnose import BC_HOSTS
 from ...core.releases import BCW_BIN, bcw_install_sh, fetch_bcw
 from ...core.scripts import BCW_LOOP, POST_BASE
-from ...core.strategies import clean_args, extract_args, json_strategies, strategy_kind
+from ...core.strategies import clean_args, json_strategies, strategy_kind, text_strategies
 from ...settings import save_settings
-from ...shell import q
+from ...shell import host_path_exists, host_which, q
 from ..bus import run_async
 
 
@@ -24,7 +22,13 @@ class BlockcheckwMixin:
     """Параллельный поиск и проверка стратегий через blockcheckw (rcd27)."""
 
     def bcw_path(self):
-        return shutil.which("blockcheckw") or (BCW_BIN if Path(BCW_BIN).exists() else None)
+        return host_which("blockcheckw") or (BCW_BIN if host_path_exists(BCW_BIN) else None)
+
+    def _drop_bcw_tmp(self):
+        tmp = getattr(self, "_bcw_tmp", None)
+        if tmp:
+            self._drop_tmp(tmp)
+            self._bcw_tmp = None
 
     def install_bcw(self):
         if QMessageBox.question(
@@ -34,17 +38,22 @@ class BlockcheckwMixin:
                 "и установлен в /usr/local/bin. Запускается от root через pkexec.\n\nПродолжить?"
         ) != QMessageBox.StandardButton.Yes:
             return
-        tmp = tempfile.mkdtemp(prefix="zapret2-bcw-")
+        tmp = self._mkdtemp("zapret2-bcw-")
         self.set_busy(True, "Загрузка blockcheckw…")
 
         def done(res):
             self.set_busy(False)
             if isinstance(res, Exception):
+                self._drop_tmp(tmp)
                 QMessageBox.critical(self, "blockcheckw", f"Не удалось скачать: {res}")
                 return
             s = self.head() + bcw_install_sh(*res) + 'timeout 15 /usr/local/bin/blockcheckw --version || true\necho BCW_INSTALL_OK\n'
-            self.run_root(s, "Установка blockcheckw",
-                          cb=lambda c: self.log("blockcheckw установлен" if c == 0 else "Не удалось установить blockcheckw"))
+
+            def after(c):
+                self._drop_tmp(tmp)
+                self.log("blockcheckw установлен" if c == 0 else "Не удалось установить blockcheckw")
+            if not self.run_root(s, "Установка blockcheckw", cb=after):
+                self._drop_tmp(tmp)
         run_async(lambda: fetch_bcw(tmp), done)
 
     def _need_bcw(self):
@@ -77,6 +86,20 @@ class BlockcheckwMixin:
                     return float(v)
         return None
 
+    def _bcw_flush(self, force=False):
+        """Отложенная запись настроек и обновление списков (не чаще раза в секунду при потоке)."""
+        if not getattr(self, "_bcw_dirty", False):
+            return
+        now = time.monotonic()
+        if not force and now - getattr(self, "_bcw_last_flush", 0.0) < 1.0:
+            return
+        self._bcw_dirty = False
+        self._bcw_last_flush = now
+        svcs = getattr(self, "_bcw_dirty_svcs", None)
+        self._bcw_dirty_svcs = set()
+        save_settings(self.st)
+        self.refresh_combos(svcs if svcs else None)
+
     def _bcw_event(self, ev):
         """Строка потока blockcheckw (--stream/--progress): стратегия подтверждена — добавляем сразу и предлагаем."""
         kind = ev.get("event")
@@ -85,20 +108,32 @@ class BlockcheckwMixin:
             d, t = ev.get("done"), ev.get("total")
             if isinstance(d, (int, float)) and isinstance(t, (int, float)) and t:
                 self.status_lbl.setText(f"Проверка {dom}: {int(d)}/{int(t)}, найдено: {len(self._bcw_work.get(svc, {}).get(dom, {}))}")
+            self._bcw_flush()
             return
         proto = str(ev.get("protocol", "")).lower()
-        if kind != "working" or not svc or not proto.startswith("tls"):
+        if kind != "working" or not svc or ev.get("working") is False:
+            return
+        # blockcheckw отдаёт "HTTPS/TLS1.2"/"HTTPS/TLS1.3"; отбрасываем HTTP/QUIC.
+        if "tls" not in proto or "http3" in proto or "quic" in proto:
             return
         args = clean_args(str(ev.get("args", "")))
         if not args or strategy_kind(args) != "tls":
             return
         lat = self._ev_latency(ev)
-        self._bcw_work.setdefault(svc, {}).setdefault(dom, {})[args] = lat
+        work = self._bcw_work.setdefault(svc, {}).setdefault(dom, {})
+        if args not in work and len(work) >= BCW_WORK_MAX:
+            if not getattr(self, "_bcw_capped", False):
+                self._bcw_capped = True
+                self.log(f"Достигнут лимит {BCW_WORK_MAX} рабочих стратегий на домен — дальнейшие не записываются.")
+            return
+        work[args] = lat
         title = SERVICES[svc]["title"]
-        self._add_found([args], f"bcw {title.split()[0]}", svc)
+        self._add_found([args], f"bcw {title.split()[0]}", svc, save=False, refresh=False)
         if lat is not None:
             self.st["pings"].setdefault(svc, {})[args] = {"ok": True, "ms": int(lat), "t": int(time.time())}
-            self.refresh_combos()
+        self._bcw_dirty = True
+        self._bcw_dirty_svcs.add(svc)
+        self._bcw_flush()                  # не чаще раза в секунду; иначе обновление только по progress/done
         self.log(f"✔ {title} ({dom}, {proto}): " + (f"{int(lat)} мс · " if lat is not None else "") + args[:90])
         doms = SERVICES[svc]["bc_domains"]
         if doms.index(dom) != len(doms) - 1:        # у сервиса несколько доменов — ждём последний
@@ -110,6 +145,7 @@ class BlockcheckwMixin:
         lat = max(lats) if lats else None
         if svc not in self._bcw_picked:
             self._bcw_picked.add(svc)
+            self._bcw_flush(force=True)
             self._set_combo(svc, "tls", args)
             self._save_selection()
         if self._offer_ok(svc, lat) and not any(o[0] == svc for o in self._offer_queue):
@@ -121,9 +157,11 @@ class BlockcheckwMixin:
         if svc in self._bcw_locked:
             return False
         old = self._bcw_declined.get(svc, "none")
-        if lat is None:
-            return old == "none"                      # пинга нет — предлагаем один раз
-        return lat <= int(self.st["good_ping"]) and (old == "none" or old is None or lat <= old * 0.6)
+        if old == "none":
+            return lat is None or lat <= int(self.st["good_ping"])   # пинга нет — предлагаем один раз
+        if old is None or lat is None:
+            return False                              # уже отказались, сравнить не с чем
+        return lat <= int(self.st["good_ping"]) and lat <= old * 0.6
 
     def _drain_offers(self):
         if self._offer_open:
@@ -155,6 +193,7 @@ class BlockcheckwMixin:
 
     def _bcw_lock(self, svc, args):
         self._bcw_locked[svc] = args
+        self._bcw_flush(force=True)
         self._set_combo(svc, "tls", args)
         if SERVICES[svc]["quic"] and QUIC_PRESETS and not self.sel_combo[svc][1].currentData():
             self._set_combo(svc, "quic", QUIC_PRESETS[0][1])
@@ -174,6 +213,8 @@ class BlockcheckwMixin:
 
     def _bcw_go(self, sel, pre, post, tar=None, auto=False):
         if self.busy:
+            self._drop_bcw_tmp()
+            self._end_auto_flow()
             QMessageBox.information(self, "Занято", "Дождитесь завершения текущей операции.")
             return
         bcw = BCW_BIN if tar else (self.bcw_path() or BCW_BIN)
@@ -181,10 +222,10 @@ class BlockcheckwMixin:
         protos = self.st["bcw_protocols"].strip() or "tls12,tls13"
         dns = self.st["bcw_dns"]
         jobs = [(k, d) for k in sel for d in SERVICES[k]["bc_domains"]]
-        self._stopdir = tempfile.mkdtemp(prefix="anti-rkn-stop-")
+        self._stopdir = self._mkdtemp("anti-rkn-stop-")
         s = self.head() + 'WAS=0; systemctl is-active --quiet "$SVC" && WAS=1\nsystemctl stop "$SVC" 2>/dev/null\n'
         s += "post_fix() {\n" + POST_BASE + post + "\n:\n}\n"
-        s += ('restore() { kill $TP 2>/dev/null; post_fix; [ -n "$QOLD" ] && sysctl -qw net.netfilter.nf_queue_maxlen="$QOLD"; '
+        s += ('restore() { [ -n "${TP:-}" ] && kill "$TP" 2>/dev/null; post_fix; [ -n "$QOLD" ] && sysctl -qw net.netfilter.nf_queue_maxlen="$QOLD"; '
               '[ -n "$COLD" ] && sysctl -qw net.netfilter.nf_conntrack_max="$COLD"; '
               '[ "$WAS" = 1 ] && systemctl start "$SVC"; [ -n "$TD" ] && rm -rf "$TD"; }\n'
               "trap restore EXIT\ntrap 'exit 1' TERM INT\n")
@@ -205,6 +246,8 @@ class BlockcheckwMixin:
         self._bcw_cur, self._bcw_work, self._bcw_locked, self._bcw_declined = (None, None), {}, {}, {}
         self._bcw_picked, self._bcw_all_locked, self._bcw_sel = set(), False, list(sel)
         self._offer_queue, self._offer_open = [], False
+        self._bcw_capped = False
+        self._bcw_dirty, self._bcw_dirty_svcs, self._bcw_last_flush = False, set(), 0.0
         if not auto:
             self.show_tab(TAB_LOG)
         total = len(jobs)
@@ -216,6 +259,7 @@ class BlockcheckwMixin:
                 self._bc_idx += 1
                 self.log(f"→ blockcheckw: {m[2]} ({self._bc_idx}/{total})")
                 self.status_lbl.setText(f"Поиск способа обхода: {m[2]} ({self._bc_idx}/{total})")
+                self._auto_progress(f"blockcheckw: {m[2]} ({self._bc_idx}/{total})")
                 return True
             if ln.startswith("BCW_STREAM"):
                 return True
@@ -225,6 +269,9 @@ class BlockcheckwMixin:
                 return True
             if ln.startswith("BCW_STOPPING"):
                 self.log("Останавливаю перебор…")
+                return True
+            if ln.startswith("BCW_SKIPPING"):
+                self.log("Перехожу к следующему домену…")
                 return True
             m = re.match(r"BCW_JSON_BEGIN\|(\w+)\|(\S+)", ln)
             if m:
@@ -236,11 +283,7 @@ class BlockcheckwMixin:
                 try:
                     lst = json_strategies(json.loads(raw))
                 except Exception:
-                    lst = []
-                    for b in buf:
-                        a = extract_args(b)
-                        if a and not re.search(r"fail|✗", b, re.I) and a not in lst:
-                            lst.append(a)
+                    lst = text_strategies(raw)
                 lst = [clean_args(a) for a in lst]
                 res[cur["key"]] = lst
                 k = cur["key"][0]
@@ -261,8 +304,11 @@ class BlockcheckwMixin:
             return False
 
         def done(code):
-            shutil.rmtree(self._stopdir or "", ignore_errors=True)
+            self._bcw_flush(force=True)
+            if self._stopdir:
+                self._drop_tmp(self._stopdir)
             self._stopdir = None
+            self._drop_bcw_tmp()
             self._bc_running = self._bc_stopping = False
             self._offer_queue.clear()
             self.update_buttons()
@@ -276,22 +322,29 @@ class BlockcheckwMixin:
                 final = list(dict.fromkeys(both or [a for l in lists for a in l]))
                 tls = [a for a in final if strategy_kind(a) == "tls"]
                 if tls:
+                    def _ms(a):
+                        r = self._ping_get(k, a)
+                        ms = r.get("ms") if isinstance(r, dict) and r.get("ok") else None
+                        return ms if isinstance(ms, (int, float)) else float("inf")
+                    tls.sort(key=_ms)
                     self._add_found(final[:take], f"bcw {SERVICES[k]['title'].split()[0]}", k)
                     self._set_combo(k, "tls", tls[0])
             self._save_selection()
             save_settings(self.st)
             if code in (126, 127) and not res and not self._bcw_work:
-                self._auto_flow = False
+                self._end_auto_flow()
                 QMessageBox.warning(self, "blockcheckw", "Не удалось получить права администратора (pkexec) "
                                                          "или запустить поиск. Смотрите журнал.")
                 return
             have = [k for k in sel if self.sel_combo[k][0].currentData()]
-            if self._bcw_all_locked or (self._auto_flow and len(have) == len(sel)):
-                self._auto_flow = False                # всё выбрано — применяем
+            if self._auto_flow and self._bc_user_stop:
+                self._end_auto_flow()
+            elif self._bcw_all_locked or (self._auto_flow and len(have) == len(sel)):
+                self._end_auto_flow()                  # всё выбрано — применяем
                 self._notify_ok = True
                 QTimer.singleShot(200, lambda: self.apply_selection(True))
                 return
-            if self._auto_flow:                        # часть сервисов без стратегии — пробуем готовые пресеты
+            elif self._auto_flow:                      # часть сервисов без стратегии — пробуем готовые пресеты
                 QTimer.singleShot(200, lambda: self.scan_presets(True))
                 return
             if not have:
@@ -312,41 +365,62 @@ class BlockcheckwMixin:
                 QTimer.singleShot(200, lambda: self.apply_selection(True))
         self.run_root(s, "Поиск способа обхода (blockcheckw)", cb=done, hook=hook)
 
-    def _add_found(self, lst, label, svc=None):
-        have = {c["args"] for c in self.st["found"]} | {a for _, a in TLS_PRESETS + QUIC_PRESETS}
+    def _found_cache(self):
+        """Кэш множества известных стратегий: поток blockcheckw может присылать тысячи событий."""
+        found = self.st["found"]
+        cache = getattr(self, "_found_idx", None)
+        if cache is None or cache["list"] is not found or cache["len"] != len(found):
+            have = {c.get("args") for c in found} | {a for _, a in TLS_PRESETS + QUIC_PRESETS}
+            cache = {"list": found, "len": len(found), "set": have}
+            self._found_idx = cache
+        return cache
+
+    def _add_found(self, lst, label, svc=None, save=True, refresh=True):
+        cache = self._found_cache()
+        have, found = cache["set"], cache["list"]
         n = 0
         for a in lst:
             kind = strategy_kind(a)
             if not kind or a in have:
                 continue
+            if len(found) >= FOUND_MAX:
+                break
             have.add(a)
             short = a.replace("--payload=", "").replace("--lua-desync=", "")[:58]
-            self.st["found"].append({"name": f"{label}: {short}", "args": a, "kind": kind, "svc": svc or ""})
+            found.append({"name": f"{label}: {short}", "args": a, "kind": kind, "svc": svc or ""})
             n += 1
-        save_settings(self.st)
-        self.refresh_combos()
+        cache["len"] = len(found)
+        if save:
+            save_settings(self.st)
+        if refresh:
+            self.refresh_combos()
         return n
 
     def bcw_status(self):
+        if self.busy:
+            QMessageBox.information(self, "Занято", "Дождитесь завершения текущей операции.")
+            return
         if not self._need_bcw():
             return
-        fd, path = tempfile.mkstemp(prefix="zapret2-domains-", suffix=".txt")
+        fd, path = self._mkstemp("zapret2-domains-", ".txt")
         with os.fdopen(fd, "w") as f:
             f.write("\n".join(BC_HOSTS) + "\n")
         os.chmod(path, 0o644)
         self.show_tab(TAB_LOG)
-        s = self.head() + (f'TD=$(mktemp -d); cd "$TD"\ntimeout 180 {q(self.bcw_path())} --auto status '
+        s = self.head() + (f'TD=$(mktemp -d); cd "$TD"\ntimeout 180 {q(self.bcw_path() or BCW_BIN)} --auto status '
                            f'--domain-list {q(path)} --dns {q(self.st["bcw_dns"])} 2>&1\nrm -rf "$TD"\n')
 
         def done(code):
-            try:
-                os.unlink(path)
-            except OSError:
-                pass
+            self._drop_tmp(path)
             QMessageBox.information(self, "Статус блокировок",
                                     "Результат — в журнале: «SNI blocked» — DPI по SNI, обход возможен; "
                                     "«IP blocked» — обход DPI не поможет (нужен VPN/прокси).")
-        self.run_root(s, "blockcheckw: статус блокировок", cb=done)
+        try:
+            if not self.run_root(s, "blockcheckw: статус блокировок", cb=done):
+                self._drop_tmp(path)
+        except Exception:
+            self._drop_tmp(path)
+            raise
 
     def import_report(self):
         p, _ = QFileDialog.getOpenFileName(self, "Отчёт blockcheckw / blockcheck2", "",
@@ -357,10 +431,6 @@ class BlockcheckwMixin:
         try:
             lst = json_strategies(json.loads(raw))
         except Exception:
-            lst = []
-            for ln in raw.splitlines():
-                a = extract_args(ln)
-                if a and not re.search(r"fail|✗", ln, re.I) and a not in lst:
-                    lst.append(a)
+            lst = text_strategies(raw)
         n = self._add_found(lst, "импорт")
         QMessageBox.information(self, "Импорт", f"Добавлено стратегий: {n} (найдено в файле: {len(lst)}).")

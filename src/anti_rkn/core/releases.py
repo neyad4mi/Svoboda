@@ -38,9 +38,14 @@ def fetch_bcw(dest_dir):
     base = f"https://github.com/{BCW_REPO}/releases/latest/download/"
     tar, sums = Path(dest_dir) / name, Path(dest_dir) / "SHA256SUMS.txt"
     got = http_download(base + name, tar)
-    http_download(base + "SHA256SUMS.txt", sums)
-    want = next((ln.split()[0] for ln in sums.read_text().splitlines() if ln.strip().endswith(name)), None)
-    if not want or want.lower() != got:
+    http_download(base + "SHA256SUMS.txt", sums, limit=1_000_000)
+    want = None
+    for ln in sums.read_text(encoding="utf-8", errors="replace").splitlines():
+        parts = ln.split()
+        if len(parts) >= 2 and parts[-1].lstrip("*") == name:
+            want = parts[0].lower()
+            break
+    if not want or want != got:
         raise RuntimeError("Контрольная сумма архива не совпала с SHA256SUMS.txt")
     return str(tar), got
 

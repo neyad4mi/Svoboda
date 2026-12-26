@@ -1,0 +1,26 @@
+{
+  "domain_count": 3,
+  "protocols": [
+    {
+      "protocol": "HTTPS/TLS1.2",
+      "strategies": [
+        {
+          "args": "--payload=tls_client_hello --lua-desync=multisplit:pos=1,midsld",
+          "coverage": 3
+        }
+      ]
+    }
+  ],
+  "strategies": [
+    {
+      "protocol": "HTTPS/TLS1.2",
+      "args": "--payload=tls_client_hello --lua-desync=fake:blob=fake_default_tls:repeats=6",
+      "coverage": 2
+    },
+    {
+      "protocol": "HTTPS/TLS1.3",
+      "args": "--payload=tls_client_hello --lua-desync=split2",
+      "coverage": 1
+    }
+  ]
+}

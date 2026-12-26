@@ -1,0 +1,48 @@
+
+* curl_test_https_tls12 ipv4 discord.com
+
+- checking without DPI bypass
+
+- curl_test_https_tls12 ipv4 discord.com : nfqws2 --lua-init=@lua-init.lua --payload=tls_client_hello --lua-desync=multisplit:pos=1,midsld --filter-tcp=443
+
+!!!!! curl_test_https_tls12: working strategy found for ipv4 discord.com : nfqws2 --lua-init=@lua-init.lua --payload=tls_client_hello --lua-desync=multisplit:pos=1,midsld --filter-tcp=443 !!!!!
+
+!!!!! curl_test_https_tls12: working strategy found for ipv4 discord.com : nfqws2 --payload=tls_client_hello --lua-desync=fake:blob=fake_default_tls:repeats=6 --filter-tcp=443 !!!!!
+
+* curl_test_https_tls13 ipv4 discord.com
+
+- checking without DPI bypass
+
+curl_test_https_tls13: nfqws2 strategy for ipv4 discord.com not found
+
+* curl_test_http ipv4 discord.com
+
+- checking without DPI bypass
+
+!!!!! curl_test_http: working strategy found for ipv4 discord.com : nfqws2 --payload=http_req --lua-desync=split2 --filter-tcp=80 !!!!!
+
+* curl_test_http3 ipv4 www.youtube.com
+
+- checking without DPI bypass
+
+!!!!! curl_test_http3: working strategy found for ipv4 www.youtube.com : nfqws2 --payload=quic_initial --lua-desync=fake:blob=fake_default_quic --filter-udp=443 !!!!!
+
+* curl_test_https_tls12 ipv4 rutracker.org
+
+- checking without DPI bypass
+
+* curl_test_https_tls12 ipv4 rutracker.org
+
+curl_test_https_tls12 ipv4 rutracker.org : working without bypass
+
+curl_test_https_tls12 ipv4 rutracker.org : not working
+
+curl_test_https_tls12 ipv4 rutracker.org : test aborted, no reason to continue. curl code 28
+
+curl_test_https_tls12 ipv4 discord.com : nfqws2 --lua-init=@lua-init.lua --payload=tls_client_hello --lua-desync=multisplit:pos=1,midsld --filter-tcp=443
+
+curl_test_https_tls12 ipv4 discord.com : nfqws2 --payload=tls_client_hello --lua-desync=bad1 --filter-tcp=443 not working
+
+curl_test_https_tls13 ipv4 discord.com : nfqws2 --payload=tls_client_hello --lua-desync=fake:blob=fake_default_tls:repeats=6 --filter-tcp=443
+
+curl_test_http3 ipv4 www.youtube.com : nfqws2 --payload=quic_initial --lua-desync=fake:blob=fake_default_quic --filter-udp=443

@@ -1,5 +1,7 @@
 """Диагностика сети: показ проблем, исправления, preflight перед поиском."""
 
+import re
+
 from .qt import (QDialog, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMessageBox, QTimer,
                  QVBoxLayout, Qt)
 
@@ -32,7 +34,10 @@ class DiagnosticsMixin:
 
     def apply_pyfix(self, name):
         if name == "disable_http3":
-            v = self.st["bc_env"].replace("ENABLE_HTTP3=1", "ENABLE_HTTP3=0")
+            env = self.st["bc_env"]
+            v = re.sub(r"(?<!\S)ENABLE_HTTP3\s*=\s*(?:\"[^\"]*\"|'[^']*'|\S+)", "ENABLE_HTTP3=0", env)
+            if not re.search(r"(?<!\S)ENABLE_HTTP3=", v):
+                v = (v.rstrip() + " ENABLE_HTTP3=0").strip()
             self._set("bc_env", v)
             self.e_bcenv.setText(v)
             self.log("В настройках выставлено ENABLE_HTTP3=0")
@@ -117,6 +122,8 @@ class DiagnosticsMixin:
                 chosen = self.issue_dialog(issues, False)
                 if chosen is None:
                     self.log("Операция отменена пользователем после диагностики")
+                    if getattr(self, "_auto_flow", False):
+                        self._end_auto_flow()
                     return
             pre, post = self.compose(chosen, full)
             cb(pre, post)

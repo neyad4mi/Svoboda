@@ -1,0 +1,29 @@
+{
+  "schema": 2,
+  "domain": "discord.com",
+  "outcome": "found",
+  "working": 2,
+  "total": 3,
+  "protocols": [
+    {
+      "protocol": "HTTPS/TLS1.2",
+      "total": 2,
+      "strategies": [
+        "nfqws2 --payload=tls_client_hello --lua-desync=multisplit:pos=1,midsld",
+        "nfqws2 --payload=tls_client_hello --lua-desync=fake:blob=fake_default_tls:repeats=6"
+      ]
+    }
+  ],
+  "strategies": [
+    {
+      "protocol": "HTTPS/TLS1.2",
+      "args": "--payload=tls_client_hello --lua-desync=multisplit:pos=1,midsld",
+      "coverage": 1.0
+    },
+    {
+      "protocol": "HTTPS/TLS1.2",
+      "args": "--payload=tls_client_hello --lua-desync=fake:blob=fake_default_tls:repeats=6",
+      "coverage": 1.0
+    }
+  ]
+}

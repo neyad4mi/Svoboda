@@ -52,15 +52,18 @@ class Main(
         self._orig_pal = QPalette(app.palette())
         self.state, self.prev_active = {}, None
         self.busy = False
+        self._temp_paths = set()
+        self._stopdir = None
+        self._bcw_tmp = None
+        self.tmpdl = None            # каталог со скачанным архивом zapret2 (временный)
+        self._script = None
         self._cb = None
         self._hook = None
-        self._script = None
         self._probing = False
-        self.tmpdl = None            # каталог со скачанным архивом zapret2 (временный)
         self.scan_cands, self.scan_res, self.scan_ms, self.scan_score = [], {}, {}, {}
         self.bc_found = []
         self.sel_combo = {}
-        self._bc_running, self._bc_stopping, self._stopdir = False, False, None
+        self._bc_running, self._bc_stopping = False, False
         self._auto_flow, self._notify_ok, self.last_probe, self.scan_early = False, False, None, None
         self.hero_key = None
         self.b_stopbc = self._btn("⏹ Остановить поиск", self.stop_search)
@@ -128,6 +131,7 @@ class Main(
         self.timer.timeout.connect(self.tick)
         self.timer.start(self.st["interval"] * 1000)
         QTimer.singleShot(300, self.startup_check)
+        self.app.aboutToQuit.connect(self._cleanup_temps)
 
     def show_tab(self, i):
         if self.tabs.isTabVisible(i):
@@ -170,4 +174,5 @@ class Main(
         save_settings(self.st)
         if self.tray:
             self.tray.hide()
+        self._cleanup_temps()
         self.app.quit()

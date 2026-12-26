@@ -1,0 +1,24 @@
+{
+  "results": [
+    {
+      "ok": true,
+      "cmd": "nfqws2 --lua-init=@lua-init.lua --payload=tls_client_hello --lua-desync=multisplit:pos=1,midsld --filter-tcp=443"
+    },
+    {
+      "ok": false,
+      "cmd": "nfqws2 --payload=tls_client_hello --lua-desync=bad1"
+    },
+    {
+      "strategy_args": [
+        "--lua-init=@lua-init.lua",
+        "--payload=tls_client_hello",
+        "--lua-desync=fake:blob=fake_default_tls:repeats=6"
+      ],
+      "stats": {"successes": 2, "failures": 0}
+    },
+    {
+      "strategy_args": ["--payload=tls_client_hello", "--lua-desync=bad2"],
+      "stats": {"successes": 0, "failures": 3}
+    }
+  ]
+}

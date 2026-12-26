@@ -1,0 +1,46 @@
+{
+  "schema": 2,
+  "domain": "discord.com",
+  "outcome": "found",
+  "working": 2,
+  "total": 4,
+  "strategies": [
+    {
+      "protocol": "HTTPS/TLS1.2",
+      "args": "--payload=tls_client_hello --lua-desync=multisplit:pos=1,midsld",
+      "working": true,
+      "observed": "Bytes",
+      "admits": ["Good"],
+      "median_latency_ms": 115,
+      "longest_silence_ms": 240,
+      "passes_ok": 3
+    },
+    {
+      "protocol": "HTTPS/TLS1.2",
+      "args": "--payload=tls_client_hello --lua-desync=bad1",
+      "working": false,
+      "observed": "NoConnect",
+      "admits": ["Mirage"],
+      "median_latency_ms": null,
+      "passes_ok": 0
+    },
+    {
+      "protocol": "HTTPS/TLS1.3",
+      "args": "--payload=tls_client_hello --lua-desync=fake:blob=fake_default_tls:repeats=6",
+      "working": true,
+      "observed": "Bytes",
+      "admits": ["Good"],
+      "median_latency_ms": 320,
+      "passes_ok": 3
+    },
+    {
+      "protocol": "HTTPS/TLS1.3",
+      "args": "--payload=tls_client_hello --lua-desync=bad2",
+      "working": false,
+      "observed": "Empty",
+      "admits": ["NoGood"],
+      "median_latency_ms": 900,
+      "passes_ok": 0
+    }
+  ]
+}

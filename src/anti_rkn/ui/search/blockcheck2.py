@@ -2,28 +2,28 @@
 
 import os
 import re
-import shutil
-import tempfile
+import time
 from pathlib import Path
 
 from ..qt import QMessageBox, QTimer
 
 from ...constants import DOM_SVC, SERVICES, TAB_LOG
 from ...core.scripts import BC_LOOP, POST_BASE
-from ...core.strategies import clean_args, strategy_kind
-from ...shell import q
+from ...core.strategies import clean_args, env_is_zero, parse_blockcheck2_line, strategy_kind
+from ...settings import save_settings
+from ...shell import env_args, host_path_exists, q
 
 
 class Blockcheck2Mixin:
     """Поиск стратегий через blockcheck2 (zapret2)."""
 
-    RE_FOUND = re.compile(r"(?:(\w+):\s*)?working strategy found for ipv(\d)\s+(\S+)\s*:\s*(.+?)\s*!{2,}\s*$")
-
-    RE_SUM = re.compile(r"^ipv(\d)\s+(\S+)\s+(\w+)\s*:\s*(nfqws2?\s.+)$")
+    @staticmethod
+    def _env_zero(env, name):
+        return env_is_zero(env, name)
 
     def run_blockcheck(self):
         bc = Path(self.st["zdir"]) / "blockcheck2.sh"
-        if not bc.exists():
+        if not host_path_exists(bc):
             QMessageBox.warning(self, "Нет blockcheck2.sh", "blockcheck2.sh не найден в каталоге zapret2.")
             return
         sel = self.ask_services(
@@ -55,6 +55,20 @@ class Blockcheck2Mixin:
             except OSError:
                 pass
 
+    def _bc_flush(self, force=False):
+        """Отложенная запись настроек и обновление только затронутых списков (не чаще раза в секунду)."""
+        if not getattr(self, "_bc_dirty", False):
+            return
+        now = time.monotonic()
+        if not force and now - getattr(self, "_bc_last_flush", 0.0) < 1.0:
+            return
+        self._bc_dirty = False
+        self._bc_last_flush = now
+        svcs = getattr(self, "_bc_dirty_svcs", None)
+        self._bc_dirty_svcs = set()
+        save_settings(self.st)
+        self.refresh_combos(svcs if svcs else None)
+
     def _bc_got(self, svc, dom, test, kind, args):
         args = clean_args(args)
         if not svc or not args or strategy_kind(args) is None:
@@ -67,12 +81,16 @@ class Blockcheck2Mixin:
         if key not in self._bc_seen:
             self._bc_seen.add(key)
             self.bc_found.append((dom, kind, args))
-            if self._add_found([args], "bc " + SERVICES[svc]["title"].split()[0], svc):
+            if self._add_found([args], "bc " + SERVICES[svc]["title"].split()[0], svc, save=False, refresh=False):
                 self._bc_new += 1
+            self._bc_dirty = True
+            self._bc_dirty_svcs.add(svc)
             if (svc, kind) not in self._bc_picked and (kind == "tls" or SERVICES[svc]["quic"]):
                 self._bc_picked.add((svc, kind))
+                self._bc_flush(force=True)
                 self._set_combo(svc, kind, args)
                 self._save_selection()
+            self._bc_flush()
             self.status_lbl.setText(f"blockcheck2: найдено стратегий — {len(self.bc_found)}")
             self.log(f"✔ {SERVICES[svc]['title']} ({dom}): {args[:100]}")
         self._bc_maybe_skip(svc, dom)
@@ -85,9 +103,9 @@ class Blockcheck2Mixin:
         if not c or len(c["tls"]) < max(1, int(self.st["bc_stop_n"])):
             return
         env = self.st["bc_env"]
-        if "ENABLE_HTTPS_TLS13=0" not in env and not c["tls13"]:
+        if not self._env_zero(env, "ENABLE_HTTPS_TLS13") and not c["tls13"]:
             return
-        if SERVICES[svc]["quic"] and "ENABLE_HTTP3=0" not in env and not c["quic"]:
+        if SERVICES[svc]["quic"] and not self._env_zero(env, "ENABLE_HTTP3") and not c["quic"]:
             return
         self._bc_skipped.add(dom)
         try:
@@ -98,10 +116,18 @@ class Blockcheck2Mixin:
 
     def _blockcheck_go(self, sel, pre, post):
         if self.busy:
+            self._end_auto_flow()
             QMessageBox.information(self, "Занято", "Дождитесь завершения текущей операции.")
             return
+        try:
+            bc_env = env_args(self.st["bc_env"])
+        except ValueError as e:
+            if self._auto_flow:
+                self._end_auto_flow()
+            QMessageBox.warning(self, "blockcheck2", f"Неверные переменные blockcheck2: {e}")
+            return
         jobs = [(k, d) for k in sel for d in SERVICES[k]["bc_domains"]]
-        self._stopdir = tempfile.mkdtemp(prefix="anti-rkn-stop-")
+        self._stopdir = self._mkdtemp("anti-rkn-stop-")
         s = self.head() + 'WAS=0; systemctl is-active --quiet "$SVC" && WAS=1\n'
         s += 'systemctl stop "$SVC" 2>/dev/null\n'
         s += "post_fix() {\n" + POST_BASE + post + "\n:\n}\n"
@@ -110,12 +136,13 @@ class Blockcheck2Mixin:
         s += pre + "\n"
         s += (BC_LOOP.replace("@STOP@", q(os.path.join(self._stopdir, "stop")))
               .replace("@SKIP@", q(os.path.join(self._stopdir, "skip")))
-              .replace("@BCENV@", self.st["bc_env"]))
+              .replace("@BCENV@", bc_env))
         for k, d in jobs:
             s += f"run_dom {q(k)} {q(d)}\n"
         s += "echo BC_FINISHED\n"
         self.bc_found, self._bc_seen, self._bc_dom = [], set(), {}
         self._bc_picked, self._bc_skipped, self._bc_new, self._bc_idx = set(), set(), 0, 0
+        self._bc_dirty, self._bc_dirty_svcs, self._bc_last_flush = False, set(), 0.0
         self._bc_user_stop, self._bc_stopping, self._bc_running = False, False, True
         if not self._auto_flow:
             self.show_tab(TAB_LOG)
@@ -127,45 +154,46 @@ class Blockcheck2Mixin:
                 self._bc_idx += 1
                 self.log(f"→ blockcheck2: {m[2]} ({self._bc_idx}/{total})")
                 self.status_lbl.setText(f"blockcheck2: {m[2]} ({self._bc_idx}/{total}), найдено: {len(self.bc_found)}")
+                self._auto_progress(f"blockcheck2: {m[2]} ({self._bc_idx}/{total})")
                 return True
             if ln.startswith("BC_STOPPING"):
                 self.log("Останавливаю blockcheck2…")
                 return True
+            if ln.startswith("BC_SKIPPING"):
+                self.log("Перехожу к следующему домену…")
+                return True
             if ln.startswith("BC_FINISHED"):
                 return True
-            m = self.RE_FOUND.search(ln)
-            if m:
-                test, dom, args = m[1] or "", m[3], m[4]
-            else:
-                m = self.RE_SUM.match(ln)
-                if not m:
-                    return False
-                test, dom, args = m[3], m[2], m[4]
-            if "http_" in test and "https" not in test:
+            parsed = parse_blockcheck2_line(ln)
+            if not parsed:
                 return False
-            args = re.sub(r"^nfqws2?\s+", "", args).strip()
-            kind = "quic" if ("http3" in test or "quic" in test or "quic_initial" in args) else "tls"
+            test, dom, kind, args = parsed
             self._bc_got(DOM_SVC.get(dom), dom, test, kind, args)
             return False
 
         def done(code):
-            shutil.rmtree(self._stopdir or "", ignore_errors=True)
+            self._bc_flush(force=True)
+            if self._stopdir:
+                self._drop_tmp(self._stopdir)
             self._stopdir = None
             self._bc_running = self._bc_stopping = False
             self.update_buttons()
             total_found, new = len(self.bc_found), self._bc_new
             self.log(f"blockcheck2: найдено стратегий — {total_found}, новых в списке — {new}")
-            if self._auto_flow:
+            if code in (126, 127) and not total_found:
+                self._end_auto_flow()
+                QMessageBox.warning(self, "blockcheck2", "Не удалось получить права (pkexec) или запустить поиск.")
+                return
+            if self._auto_flow and not self._bc_user_stop:
                 QTimer.singleShot(200, lambda: self.scan_presets(True))
                 return
+            if self._auto_flow:
+                self._end_auto_flow()
             if not total_found:
-                if code in (126, 127):
-                    QMessageBox.warning(self, "blockcheck2", "Не удалось получить права (pkexec) или запустить поиск.")
-                else:
-                    QMessageBox.information(self, "blockcheck2",
-                                            "Рабочие стратегии не найдены или не распознаны. Посмотрите журнал: "
-                                            "для IP-блокировок обход DPI не поможет, а формат вывода другой "
-                                            "версии blockcheck2 мог отличаться.")
+                QMessageBox.information(self, "blockcheck2",
+                                        "Рабочие стратегии не найдены или не распознаны. Посмотрите журнал: "
+                                        "для IP-блокировок обход DPI не поможет, а формат вывода другой "
+                                        "версии blockcheck2 мог отличаться.")
                 return
             names = "\n".join(f"{SERVICES[k]['title']}: {self.sel_combo[k][0].currentText()}"
                               for k in SERVICES if self.sel_combo[k][0].currentData())
@@ -181,4 +209,11 @@ class Blockcheck2Mixin:
                 QTimer.singleShot(200, lambda: self.scan_presets(True))
             elif k == "apply":
                 QTimer.singleShot(200, lambda: self.apply_selection(True))
-        self.run_root(s, "blockcheck2 (поиск стратегий)", cb=done, hook=hook)
+        if not self.run_root(s, "blockcheck2 (поиск стратегий)", cb=done, hook=hook):
+            if self._stopdir:
+                self._drop_tmp(self._stopdir)
+            self._stopdir = None
+            self._bc_running = False
+            self.update_buttons()
+            if self._auto_flow:
+                self._end_auto_flow()

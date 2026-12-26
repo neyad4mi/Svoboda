@@ -1,0 +1,9 @@
+#!/usr/bin/env python3
+"""Заглушка nft: пишет вызов в лог, не выводит таблиц."""
+import os
+import sys
+
+log = os.environ.get("TEST_LOG", "")
+if log:
+    with open(log, "a", encoding="utf-8") as f:
+        f.write("nft " + " ".join(sys.argv[1:]) + "\n")

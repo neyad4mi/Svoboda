@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""Заглушка blockcheckw для интеграционных тестов BCW_LOOP."""
+import json
+import os
+import sys
+import time
+
+args = sys.argv[1:]
+log = os.environ.get("TEST_LOG", "")
+
+
+def wlog(text):
+    if log:
+        with open(log, "a", encoding="utf-8") as f:
+            f.write(text + "\n")
+
+
+if "--help" in args:
+    if os.environ.get("TEST_STREAM", "1") == "1":
+        print("blockcheckw fake\n  --embedded\n  --stream\n  --progress")
+    else:
+        print("blockcheckw fake\n  --auto")
+    sys.exit(0)
+
+sub = "scan" if "scan" in args else ("check" if "check" in args else "status")
+wlog("blockcheckw " + sub + " " + " ".join(args))
+
+if sub == "scan":
+    print("vanilla scan line")
+    if os.environ.get("TEST_SCAN_SLEEP"):
+        time.sleep(float(os.environ["TEST_SCAN_SLEEP"]))
+    sys.exit(0)
+
+if sub != "check":
+    sys.exit(0)
+
+sys.stdin.read()
+domain = args[args.index("-d") + 1] if "-d" in args else ""
+out = args[args.index("-o") + 1] if "-o" in args else ""
+sd = os.environ.get("TEST_SD", "")
+trig = os.environ.get("TEST_TRIGGER", "")
+if sd and trig:
+    parts = trig.split(":")
+    kind, tdom = parts[0], parts[1]
+    extra = parts[2] if len(parts) > 2 else ""
+    if tdom == domain:
+        marker = os.path.join(sd, "trig_" + domain)
+        for _ in range(80):
+            time.sleep(0.05)
+            try:
+                fd = os.open(marker, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+                os.close(fd)
+            except FileExistsError:
+                continue
+            if kind in ("skip", "stop"):
+                open(os.path.join(sd, kind), "w").close()
+            elif kind == "lock":
+                open(os.path.join(sd, "lock_" + extra), "w").close()
+            break
+        if os.environ.get("TEST_TRIGGER_EXIT"):
+            sys.exit(0)
+        for _ in range(80):
+            time.sleep(0.05)
+        sys.exit(0)
+
+time.sleep(float(os.environ.get("TEST_CHECK_SLEEP", "0")))
+std_args = "--payload=tls_client_hello --lua-desync=multisplit:pos=1,midsld"
+print(json.dumps({"event": "working", "protocol": "HTTPS/TLS1.2", "args": std_args,
+                  "working": True, "passes_ok": 3, "median_latency_ms": 110}), flush=True)
+sys.stderr.write(json.dumps({"event": "progress", "phase": "check", "done": 1, "total": 1}) + "\n")
+sys.stderr.flush()
+if out:
+    with open(out, "w", encoding="utf-8") as f:
+        json.dump({"schema": 2, "outcome": "found", "working": 1, "total": 1,
+                   "strategies": [{"protocol": "HTTPS/TLS1.2", "args": std_args,
+                                   "working": True, "median_latency_ms": 110}]}, f)
+sys.exit(0)

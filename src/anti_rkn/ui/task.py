@@ -28,8 +28,12 @@ class Task(QObject):
         self.p.start(argv[0], argv[1:])
 
     def _read(self):
+        if self.p is None:
+            return
         data = bytes(self.p.readAllStandardOutput()).decode("utf-8", "replace")
         self.buf += data
+        if len(self.buf) > 1_000_000:       # защита от гигантской строки без переводов строки
+            self.buf = self.buf[-65536:]
         *lines, self.buf = self.buf.split("\n")
         for ln in lines:
             seg = [x for x in ln.split("\r") if x.strip()]
@@ -42,8 +46,9 @@ class Task(QObject):
                 self.partial.emit(ANSI.sub("", seg[-1]).strip())
 
     def _fin(self, code, _status):
-        if self.p is not None:
-            self._read()
+        if self.p is None:                 # ошибка запуска уже обработана в _err
+            return
+        self._read()
         seg = [x for x in self.buf.split("\r") if x.strip()]
         if seg:
             self.line.emit(ANSI.sub("", seg[-1]).strip())

@@ -1,7 +1,6 @@
 """Вкладка «Стратегии»: выбор по сервисам, config, свои стратегии."""
 
 import os
-import tempfile
 import time
 from pathlib import Path
 
@@ -9,10 +8,10 @@ from ..qt import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButto
                   QGroupBox, QHBoxLayout, QHeaderView, QInputDialog, QLabel, QLineEdit,
                   QMessageBox, QPlainTextEdit, QTableWidget, QTimer, QVBoxLayout, QWidget, Qt)
 
-from ...constants import QUIC_PRESETS, SERVICES, TLS_PRESETS
+from ...constants import PING_TTL_SEC, QUIC_PRESETS, SERVICES, TLS_PRESETS
 from ...core.strategies import set_var
 from ...settings import save_settings
-from ...shell import q
+from ...shell import host_read, q
 from ..theme import GRAY, dot
 
 
@@ -66,51 +65,17 @@ class StrategiesMixin:
         self.b_bcw = self._btn("🚀 Поиск blockcheckw (быстро)", self.run_bcw)
         self.b_bcw_status = self._btn("📊 Статус блокировок (blockcheckw)", self.bcw_status)
         self.b_import = self._btn("📥 Импорт отчёта…", self.import_report)
-        self.b_auto = self._btn("🤖 Авто-подбор (минимум кликов)", self.auto_select)
-        self.b_auto.kind = "primary"
-        for b in (self.b_bcw, self.b_bcw_status, self.b_import, self.b_auto):
+        self.b_auto_pick = self._btn("🤖 Авто-подбор (минимум кликов)", self.auto_select)
+        self.b_auto_pick.kind = "primary"
+        for b in (self.b_bcw, self.b_bcw_status, self.b_import, self.b_auto_pick):
             row2.addWidget(b)
         row2.addStretch(1)
         lay.addLayout(row2)
 
-        self.b_auto_busy = False
-        self.b_auto.setEnabled(True)
         self.auto_status = QLabel("")
         self.auto_status.setWordWrap(True)
         lay.addWidget(self.auto_status)
 
-    def auto_select(self):
-        if self.b_auto_busy:
-            return
-        self.b_auto_busy = True
-        self.b_auto.setEnabled(False)
-        self.b_auto.setText("🤖 Подбор...")
-
-        def work():
-            from ..core.strategies import auto_select_strategies
-            return auto_select_strategies(self.st)
-
-        def done(res):
-            self.b_auto_busy = False
-            self.b_auto.setEnabled(True)
-            self.b_auto.setText("🤖 Авто-подбор (минимум кликов)")
-            if isinstance(res, Exception):
-                self.log(f"Авто-подбор: {res}")
-                QMessageBox.warning(self, "Авто-подбор", f"Ошибка: {res}")
-                return
-            if not res:
-                self.log("Авто-подбор: не найдено рабочих стратегий")
-                QMessageBox.information(self, "Авто-подбор", "Не удалось найти рабочие стратегии.")
-                return
-            self.log(f"Авто-подбор: найдено {len(res)} стратегий")
-            self.auto_status.setText("Стратегии найдены, применяю...")
-            self.st["selected"] = res
-            save_settings(self.st)
-            self.refresh_combos()
-            self.apply_selection(auto=True)
-
-        from ..bus import run_async
-        run_async(work, done)
         self.chk_autostop = QCheckBox("blockcheck2: переходить к следующему домену, когда найдены рабочие стратегии")
         self.chk_autostop.setChecked(bool(self.st["bc_autostop"]))
         self.chk_autostop.toggled.connect(lambda v: self._set("bc_autostop", v))
@@ -127,6 +92,31 @@ class StrategiesMixin:
         self.tabs.addTab(w, "Стратегии")
         self.refresh_combos()
 
+    def auto_select(self):
+        """Автоподбор: только реальная проверка через блокировку/обход (blockcheckw → blockcheck2 → пресеты)."""
+        if self.busy or self._auto_flow:
+            return
+        if not self.state.get("installed"):
+            QMessageBox.information(self, "Авто-подбор", "Сначала установите zapret2.")
+            return
+        self._auto_flow = True
+        self.auto_status.setText("Автоподбор: проверяю сеть и запускаю поиск рабочих стратегий…")
+        self.log("Авто-подбор: blockcheckw → blockcheck2 → пресеты (без фиктивного dry-run)")
+        self.update_buttons()
+        self.auto_search()
+
+    def _end_auto_flow(self):
+        self._auto_flow = False
+        drop = getattr(self, "_drop_bcw_tmp", None)
+        if drop:
+            drop()
+        self.auto_status.setText("")
+        self.update_buttons()
+
+    def _auto_progress(self, text):
+        if getattr(self, "_auto_flow", False):
+            self.auto_status.setText("Автоподбор: " + text)
+
     def strategies(self, kind):
         out = list(TLS_PRESETS if kind == "tls" else QUIC_PRESETS)
         out += [(c["name"], c["args"]) for c in self.st["custom"] if c["kind"] == kind]
@@ -138,8 +128,18 @@ class StrategiesMixin:
                 res.append((n, a))
         return res
 
-    def _rank(self, svc, args):
+    def _ping_get(self, svc, args):
+        """Свежий результат пинга (старше PING_TTL_SEC считается устаревшим)."""
         r = self.st["pings"].get(svc, {}).get(args)
+        if not r:
+            return None
+        t = r.get("t")
+        if isinstance(t, (int, float)) and t and time.time() - t > PING_TTL_SEC:
+            return None
+        return r
+
+    def _rank(self, svc, args):
+        r = self._ping_get(svc, args)
         if not r:
             return (2, 0)
         if r.get("ok"):
@@ -147,7 +147,7 @@ class StrategiesMixin:
         return (1, 0) if r.get("part") else (3, 0)
 
     def _ping_label(self, svc, args, name):
-        r = self.st["pings"].get(svc, {}).get(args)
+        r = self._ping_get(svc, args)
         if not r:
             return name
         if r.get("ok"):
@@ -160,8 +160,11 @@ class StrategiesMixin:
         d[args] = ({"ok": True, "ms": ms, "t": t} if okc == n else
                    {"ok": False, "part": f"{okc}/{n}", "t": t} if okc else {"ok": False, "t": t})
 
-    def refresh_combos(self):
-        for k, (ct, cq) in self.sel_combo.items():
+    def refresh_combos(self, svcs=None):
+        """Обновляет списки стратегий; svcs — только указанные сервисы (точечное обновление)."""
+        targets = self.sel_combo.items() if svcs is None else [
+            (k, self.sel_combo[k]) for k in svcs if k in self.sel_combo]
+        for k, (ct, cq) in targets:
             cur = self.st["selected"].get(k, {})
             for combo, kind in ((ct, "tls"), (cq, "quic")):
                 combo.clear()
@@ -172,7 +175,7 @@ class StrategiesMixin:
                 for n, a in items:
                     combo.addItem(self._ping_label(k, a, n) if kind == "tls" else n, a)
                     tip = a
-                    r = self.st["pings"].get(k, {}).get(a) if kind == "tls" else None
+                    r = self._ping_get(k, a) if kind == "tls" else None
                     if r and r.get("t"):
                         tip += "\nПроверено: " + time.strftime("%d.%m %H:%M", time.localtime(r["t"]))
                     combo.setItemData(combo.count() - 1, tip, Qt.ItemDataRole.ToolTipRole)
@@ -193,8 +196,7 @@ class StrategiesMixin:
                 for k, (ct, cq) in self.sel_combo.items()}
 
     def build_opt(self, sel):
-        z = self.st["zdir"]
-        head = [f"--lua-init=@{z}/lua/zapret-lib.lua", f"--lua-init=@{z}/lua/zapret-antidpi.lua"]
+        # --lua-init добавляет инициализация zapret2 (NFQWS2_OPT_BASE), дублировать его в config не нужно.
         profiles, tcp, udp = [], False, False
         for k, c in sel.items():
             hosts = ",".join(SERVICES[k]["hosts"])
@@ -206,7 +208,7 @@ class StrategiesMixin:
                 udp = True
         if not profiles:
             return None, False, False
-        lines = list(head)
+        lines = []
         for i, p in enumerate(profiles):
             if i:
                 lines.append("--new")
@@ -217,7 +219,7 @@ class StrategiesMixin:
         d = Path(self.st["zdir"])
         for n in ("config", "config.default"):
             try:
-                return (d / n).read_text(encoding="utf-8")
+                return host_read(d / n)
             except OSError:
                 continue
         raise RuntimeError("Не удалось прочитать config zapret2")
@@ -266,24 +268,27 @@ class StrategiesMixin:
                 "При ошибке запуска прежний config будет восстановлен."
         ) != QMessageBox.StandardButton.Yes:
             return
-        fd, tmp = tempfile.mkstemp(prefix="zapret2-cfg-")
+        fd, tmp = self._mkstemp("zapret2-cfg-")
         with os.fdopen(fd, "w") as f:
             f.write(txt)
         os.chmod(tmp, 0o644)
-        s = self.head() + 'cp "$ZDIR/config" "$ZDIR/config.launcher.bak"\n'
+        s = self.head() + (
+            'BAK=""; HAD=0\n'
+            'if [ -f "$ZDIR/config" ]; then HAD=1; BAK=$(mktemp); cp "$ZDIR/config" "$BAK"; '
+            '[ -f "$ZDIR/config.launcher.bak" ] || cp "$ZDIR/config" "$ZDIR/config.launcher.bak"; fi\n')
         s += f'install -m 644 {q(tmp)} "$ZDIR/config"\n'
         if self.st["autostart"]:
             s += 'systemctl enable "$SVC" >/dev/null 2>&1 || true\n'
         s += ('systemctl restart "$SVC"\nsleep 3\n'
-              'if systemctl is-active --quiet "$SVC" && pgrep -x nfqws2 >/dev/null; then echo APPLY_OK\n'
-              'else echo APPLY_FAIL; cp "$ZDIR/config.launcher.bak" "$ZDIR/config"; systemctl restart "$SVC"; exit 1; fi\n')
+              'if systemctl is-active --quiet "$SVC" && pgrep -x nfqws2 >/dev/null; then echo APPLY_OK; '
+              '[ -n "$BAK" ] && rm -f "$BAK"\n'
+              'else echo APPLY_FAIL; '
+              'if [ "$HAD" = 1 ]; then cp "$BAK" "$ZDIR/config"; else rm -f "$ZDIR/config"; fi; '
+              '[ -n "$BAK" ] && rm -f "$BAK"; systemctl restart "$SVC"; exit 1; fi\n')
         self._save_selection()
 
         def done(code):
-            try:
-                os.unlink(tmp)
-            except OSError:
-                pass
+            self._drop_tmp(tmp)
             if code == 0:
                 QTimer.singleShot(1500, self.check_now)
                 self.log("Конфигурация применена. Проверьте доступность на вкладке «Статус».")
@@ -298,7 +303,8 @@ class StrategiesMixin:
                                      "Служба не запустилась с новым config — прежний восстановлен. "
                                      "Вероятно, синтаксис стратегии не подходит вашей версии zapret2. "
                                      "Смотрите журнал.")
-        self.run_root(s, "Применение конфигурации", cb=done)
+        if not self.run_root(s, "Применение конфигурации", cb=done):
+            self._drop_tmp(tmp)
 
     def add_custom(self):
         name, ok = QInputDialog.getText(self, "Своя стратегия", "Название:")

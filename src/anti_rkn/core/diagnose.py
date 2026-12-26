@@ -5,7 +5,6 @@ import json
 import os
 import platform
 import re
-import shutil
 import socket
 import ssl
 import time
@@ -14,7 +13,7 @@ from email.utils import parsedate_to_datetime
 from itertools import combinations
 from pathlib import Path
 
-from ..shell import curl_run, q, sh
+from ..shell import (curl_run, host_path_exists, host_run, host_tool, hsh, in_flatpak, q)
 
 
 BC_HOSTS = ["discord.com", "www.youtube.com", "redirector.googlevideo.com", "rutracker.org"]
@@ -67,14 +66,24 @@ def resolve_sys(host):
         return []
 
 
+_DOH = (
+    ("cloudflare-dns.com", "1.1.1.1", "https://cloudflare-dns.com/dns-query?name=%s&type=A"),
+    ("dns.google", "8.8.8.8", "https://dns.google/resolve?name=%s&type=A"),
+)
+
+
 def resolve_doh(host):
-    for url in ("https://1.1.1.1/dns-query?name=%s&type=A", "https://8.8.8.8/resolve?name=%s&type=A"):
-        rc, out = curl_run(["-m", "6", "-H", "accept: application/dns-json", url % host], 10)
+    """DNS-over-HTTPS без системного DNS: имя и IP жёстко связаны через --resolve."""
+    for name, ip, url in _DOH:
+        rc, out = curl_run(["-m", "6", "--connect-timeout", "3", "--resolve", f"{name}:443:{ip}",
+                            "-H", "accept: application/dns-json", url % host], 10)
         if rc != 0:
             continue
         try:
             j = json.loads(out)
-            return sorted(a["data"] for a in j.get("Answer", []) if a.get("type") == 1)
+            ans = sorted(a["data"] for a in j.get("Answer", []) if a.get("type") == 1)
+            if ans:
+                return ans
         except Exception:
             continue
     return None
@@ -143,7 +152,7 @@ def diagnose(st):
     # 1. утилиты
     pk = {"curl": "curl", "nft": "nftables", "ip": "iproute2", "pgrep": "procps-ng", "awk": "gawk", "sed": "sed",
           "dig": "bind", "ncat": "nmap"}   # зависимости zapret2 по данным AUR-пакета
-    miss = [c for c in pk if not shutil.which(c)]
+    miss = [c for c in pk if not host_tool(c)]
     if miss:
         pkgs = " ".join(sorted({pk[c] for c in miss}))
         out.append(mk("tools", "auto", "Не хватает утилит: " + ", ".join(miss),
@@ -151,27 +160,30 @@ def diagnose(st):
                       persist=f"pacman -S --needed --noconfirm {pkgs}\n"))
 
     # 2. бинарник nfqws2
-    if zdir.exists():
-        ok_bin = (zdir / "nfq2" / "nfqws2").exists()
+    if host_path_exists(zdir):
+        ok_bin = host_path_exists(zdir / "nfq2" / "nfqws2")
         if not ok_bin:
             arch = platform.machine()
-            for p in zdir.rglob("nfqws2"):
-                if p.is_file() and os.access(p, os.X_OK) and arch in str(p):
-                    ok_bin = True
-                    break
+            if in_flatpak():
+                _rc, _out, _err = host_run(
+                    ["find", str(zdir), "-name", "nfqws2", "-type", "f", "-executable"], 10)
+                ok_bin = any(arch in ln for ln in _out.splitlines())
+            else:
+                ok_bin = any(p.is_file() and os.access(p, os.X_OK) and arch in str(p)
+                             for p in zdir.rglob("nfqws2"))
         if not ok_bin:
             out.append(mk("bin", "auto", "Не найден исполняемый nfqws2 для вашей архитектуры",
                           "Будет выполнен install_bin.sh.", persist='sh "$ZDIR/install_bin.sh"\n'))
-        if not (zdir / "blockcheck2.sh").exists():
+        if not host_path_exists(zdir / "blockcheck2.sh"):
             out.append(mk("nobc", "manual", "В каталоге zapret2 нет blockcheck2.sh", "Переустановите zapret2."))
 
     # 3. модуль очереди
-    if not Path("/proc/net/netfilter/nfnetlink_queue").exists():
+    if not host_path_exists("/proc/net/netfilter/nfnetlink_queue"):
         out.append(mk("modq", "auto", "Модуль ядра nfnetlink_queue не загружен",
                       "Будет загружен через modprobe.", persist="modprobe nfnetlink_queue\n"))
 
     # 4. маршрут, Интернет, время
-    if not sh(["ip", "-4", "route", "show", "default"])[1].strip():
+    if not hsh(["ip", "-4", "route", "show", "default"])[1].strip():
         out.append(mk("noroute", "manual", "Нет IPv4-маршрута по умолчанию", "Проверьте подключение к сети."))
     hdr, net_ok = "", False
     for u in ("http://connectivitycheck.gstatic.com/generate_204", "http://www.msftconnecttest.com/connecttest.txt"):
@@ -218,8 +230,12 @@ def diagnose(st):
     if rt and drt and not set(rt) & set(drt):
         reasons.append(f"rutracker.org: адрес системного DNS ({rt[0]}) не совпал с DoH ({drt[0]})")
     if reasons:
-        resolved = sh(["systemctl", "is-active", "systemd-resolved"])[1].strip() == "active"
-        stub = "systemd/resolve" in os.path.realpath("/etc/resolv.conf")
+        resolved = hsh(["systemctl", "is-active", "systemd-resolved"])[1].strip() == "active"
+        if in_flatpak():
+            rpath = hsh(["readlink", "-f", "/etc/resolv.conf"])[1]
+        else:
+            rpath = os.path.realpath("/etc/resolv.conf")
+        stub = "systemd/resolve" in rpath
         title = "DNS возвращает подозрительные ответы (возможна подмена провайдером)"
         detail = "; ".join(reasons)
         if resolved and stub:
@@ -239,7 +255,7 @@ def diagnose(st):
             out.append(mk("dns", "manual", title,
                           detail + ". Автоисправление доступно только при systemd-resolved с stub-resolv.conf. "
                           "Настройте DNS-over-HTTPS/TLS вручную (например, 1.1.1.1 / 8.8.8.8)."))
-    if Path(DNS_DROPIN).exists() or Path(DNS_DROPIN_OLD).exists():
+    if host_path_exists(DNS_DROPIN) or host_path_exists(DNS_DROPIN_OLD):
         out.append(mk("dnsundo", "ask", "Ранее приложение включило DNS-over-TLS (drop-in resolved)",
                       "Отметьте, чтобы вернуть прежние настройки DNS.",
                       persist=f"rm -f {DNS_DROPIN} {DNS_DROPIN_OLD}; systemctl restart systemd-resolved\n",
@@ -249,26 +265,26 @@ def diagnose(st):
     ips = {"1.1.1.1"} | {i for v in sysr.values() for i in v if not is_bogon(i)}
     devs = {}
     for ip in ips:
-        rc, o = sh(["ip", "-4", "route", "get", ip])
+        rc, o = hsh(["ip", "-4", "route", "get", ip])
         m = re.search(r"\bdev (\S+)", o)
         if rc == 0 and m:
             devs[ip] = m[1]
     tun_routes = sorted({d for d in devs.values() if VPN_IF.match(d)})
     links = []
-    for ln in sh(["ip", "-o", "link"])[1].splitlines():
+    for ln in hsh(["ip", "-o", "link"])[1].splitlines():
         parts = ln.split(":")
         if len(parts) > 1:
             links.append(parts[1].strip().split("@")[0])
     tun_ifs = [l for l in links if VPN_IF.match(l)]
-    rc, o = sh(["systemctl", "list-units", "--type=service", "--state=active", "--no-legend",
-                "--plain", "--no-pager"], 15)
+    rc, o = hsh(["systemctl", "list-units", "--type=service", "--state=active", "--no-legend",
+                 "--plain", "--no-pager"], 15)
     units = [l.split()[0] for l in o.splitlines() if l.split()]
     own = svc + ".service"
     vpn_units = [u for u in units if VPN_UNIT.search(u) and u != own]
     dpi_units = [u for u in units if DPI_UNIT.match(u) and u != own]
     nm_vpn = []
-    if shutil.which("nmcli"):
-        for ln in sh(["nmcli", "-t", "-f", "NAME,TYPE", "connection", "show", "--active"])[1].splitlines():
+    if host_tool("nmcli"):
+        for ln in hsh(["nmcli", "-t", "-f", "NAME,TYPE", "connection", "show", "--active"])[1].splitlines():
             if ":" in ln:
                 name, typ = ln.rsplit(":", 1)
                 if typ in ("vpn", "wireguard", "tun"):
@@ -296,7 +312,7 @@ def diagnose(st):
     elif tun_ifs or vpn_units:
         out.append(mk("vpninfo", "info", "Обнаружены VPN/прокси-интерфейсы или службы, но маршруты их не используют",
                       "Интерфейсы: " + (", ".join(tun_ifs) or "—") + "; службы: " + (", ".join(vpn_units) or "—")))
-    procs = [n for n in DPI_PROCS if sh(["pgrep", "-x", n])[0] == 0]
+    procs = [n for n in DPI_PROCS if hsh(["pgrep", "-x", n])[0] == 0]
     if dpi_units or procs:
         pre, post = "", ""
         for u in dpi_units:

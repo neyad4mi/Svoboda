@@ -1,49 +1,51 @@
 app-id: ru.d4mi.anti-rkn
-runtime: org.gnome.Platform
-runtime-version: '45'
-sdk: org.gnome.Sdk
+runtime: org.kde.Platform
+runtime-version: '6.11'
+sdk: org.kde.Sdk
 command: anti-rkn
 finish-args:
   - --share=network
-  - --socket=x11
   - --socket=wayland
+  - --socket=fallback-x11
+  - --share=ipc
   - --device=dri
-  - --filesystem=host:ro
   - --filesystem=xdg-config/kdeglobals:ro
-  - --talk-name=org.freedesktop.PolicyKit1
+  - --filesystem=/opt/zapret2:ro
+  - --filesystem=xdg-download
+  # flatpak-spawn --host: systemctl, nft, ip, modprobe, pkexec и доступ к /etc и /proc хоста
+  - --talk-name=org.freedesktop.Flatpak
 
 modules:
-  - name: python3
-    buildsystem: simple
-    build-commands:
-      - python3 -m ensurepip
-      - pip3 install --no-cache-dir --upgrade pip setuptools wheel
-    sources:
-      - type: archive
-        url: https://www.python.org/ftp/python/3.11.9/Python-3.11.9.tgz
-        sha256: 31595f75b9c3e761c6c3c6d6f9b2c8a3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9
-
   - name: pyside6
     buildsystem: simple
-    build-options:
-      env:
-        PYTHONPATH: /app/lib/python3.11/site-packages
     build-commands:
-      - pip3 install --no-cache-dir --prefix=/app PySide6
+      - pip3 install --no-cache-dir --no-deps --no-index --prefix=/app
+        pyside6_essentials-6.12.1-cp310-abi3-manylinux_2_34_x86_64.whl
+        shiboken6-6.12.1-cp310-abi3-manylinux_2_34_x86_64.whl
     sources:
-      - type: archive
-        url: https://files.pythonhosted.org/packages/source/P/PySide6/PySide6-6.8.1.tar.gz
-        sha256: 2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b
+      - type: file
+        dest-filename: pyside6_essentials-6.12.1-cp310-abi3-manylinux_2_34_x86_64.whl
+        url: https://files.pythonhosted.org/packages/84/58/7ecca315073e1ef37bacc1d5afcf005cb91a9ca1c98224d17cfd7bb252f4/pyside6_essentials-6.12.1-cp310-abi3-manylinux_2_34_x86_64.whl
+        sha256: a00502f8690532b30eb5a40fc2b9268cb43448c668030812f29b542c09f5cec2
+      - type: file
+        dest-filename: shiboken6-6.12.1-cp310-abi3-manylinux_2_34_x86_64.whl
+        url: https://files.pythonhosted.org/packages/09/5d/9312919bf4b9697d55eab81345e7e549e0d45f0414452ef7624782f5721e/shiboken6-6.12.1-cp310-abi3-manylinux_2_34_x86_64.whl
+        sha256: d03e14ac31e1c14929ac3962120000165a14d87ffef518c6b06457786c1b6f03
 
   - name: anti-rkn
     buildsystem: simple
-    build-options:
-      env:
-        PYTHONPATH: /app/lib/python3.11/site-packages
     build-commands:
-      - pip3 install --no-cache-dir --prefix=/app --editable=/source
-      - install -Dm644 /source/bin/anti-rkn /app/bin/anti-rkn
-      - chmod +x /app/bin/anti-rkn
+      - pip3 install --no-cache-dir --no-index --no-deps --no-build-isolation --prefix=/app .
+      - install -Dm644 data/ru.d4mi.anti-rkn.desktop /app/share/applications/ru.d4mi.anti-rkn.desktop
+      - install -Dm644 data/ru.d4mi.anti-rkn.metainfo.xml /app/share/metainfo/ru.d4mi.anti-rkn.metainfo.xml
+      - install -Dm644 data/ru.d4mi.anti-rkn.svg /app/share/icons/hicolor/scalable/apps/ru.d4mi.anti-rkn.svg
     sources:
       - type: dir
         path: .
+        skip:
+          - .git
+          - .github
+          - tests
+          - build-dir
+          - repo
+          - anti-rkn.yaml

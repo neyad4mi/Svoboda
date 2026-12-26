@@ -63,18 +63,19 @@ bcw_dom() {
   echo "BCW_JOB|$1|$2"
   : > "$TD/e$3"; tail -n +1 -f "$TD/e$3" 2>/dev/null & TP=$!
   ( "$BCW" $EMB -w @W@ --auto scan -d "$2" -p @PROTOS@ --dns "$DNSM" 2>"$TD/e$3" | \
-    "$BCW" $SFL $DL --auto check -d "$2" --take @TAKE@ --passes @PASSES@ --dns "$DNSM" -o "$TD/o$3.json" ) &
+    "$BCW" $SFL --auto check -d "$2" --take @TAKE@ --passes @PASSES@ --dns "$DNSM" $DL -o "$TD/o$3.json" ) &
   PP=$!; KILLED=0
   while kill -0 "$PP" 2>/dev/null; do
     if [ "$KILLED" = 0 ] && { [ -e "$STOP" ] || [ -e "$SKIP" ] || [ -e "$SD/lock_$1" ]; }; then
       KILLED=1
-      echo "BCW_STOPPING"
+      if [ -e "$STOP" ] || [ -e "$SD/lock_$1" ]; then echo "BCW_STOPPING"; else echo "BCW_SKIPPING"; fi
       pkill -TERM -f "[b]lockcheckw.* --auto $KP " 2>/dev/null
     fi
     sleep 1
   done
   wait "$PP" 2>/dev/null
-  sleep 1; kill "$TP" 2>/dev/null
+  sleep 1
+  if [ -n "${TP:-}" ]; then kill "$TP" 2>/dev/null; TP=; fi
   [ "$KILLED" = 1 ] && bcw_cleanup
   rm -f "$SKIP"
   echo "BCW_JSON_BEGIN|$1|$2"; cat "$TD/o$3.json" 2>/dev/null; echo; echo "BCW_JSON_END"
@@ -101,7 +102,7 @@ run_dom() {
   BP=$!
   while kill -0 "$BP" 2>/dev/null; do
     if [ -e "$STOP" ] || [ -e "$SKIP" ]; then
-      echo "BC_STOPPING"
+      if [ -e "$STOP" ]; then echo "BC_STOPPING"; else echo "BC_SKIPPING"; fi
       pkill -TERM -f '[b]lockcheck2.sh' 2>/dev/null
       kill -TERM "$BP" 2>/dev/null
       sleep 2

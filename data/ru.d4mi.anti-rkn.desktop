@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=anti-rkn
+Comment=GUI для обхода блокировок на базе zapret2
+Exec=anti-rkn
+Icon=ru.d4mi.anti-rkn
+Terminal=false
+Categories=Network;
+Keywords=zapret;zapret2;DPI;blockcheck;blockcheckw;proxy;VPN;
+StartupNotify=true
+StartupWMClass=anti-rkn

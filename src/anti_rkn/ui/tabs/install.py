@@ -1,14 +1,12 @@
 """Вкладка «Установка»: установка, удаление, диалоги при запуске."""
 
-import shutil
-import tempfile
 from pathlib import Path
 
 from ..qt import QLabel, QMessageBox, QProcess, QTimer, QVBoxLayout, QWidget
 
 from ...constants import SERVICES, TAB_LOG, TAB_STRAT
 from ...core.releases import fetch_release, verified_copy_sh
-from ...shell import q
+from ...shell import host_argv, host_path_exists, host_tool, q
 from ..bus import run_async
 
 
@@ -121,7 +119,7 @@ class InstallMixin:
             keep = k == "keep"
         if not self._safe_dir():
             return
-        self.tmpdl = tempfile.mkdtemp(prefix="zapret2-dl-")
+        self.tmpdl = self._mkdtemp("zapret2-dl-")
         self.set_busy(True, "Загрузка релиза zapret2…")
         self.log("Загрузка последнего релиза bol-van/zapret2…")
 
@@ -168,7 +166,7 @@ class InstallMixin:
     def _drop_download(self):
         """Удаляет каталог со скачанным архивом (он больше не нужен после установки или ошибки)."""
         if self.tmpdl:
-            shutil.rmtree(self.tmpdl, ignore_errors=True)
+            self._drop_tmp(self.tmpdl)
             self.tmpdl = None
 
     def _after_install(self, code):
@@ -201,17 +199,18 @@ class InstallMixin:
 
     def manual_install(self):
         script = Path(self.st["zdir"]) / "install_easy.sh"
-        if not script.exists():
+        if not host_path_exists(script):
             QMessageBox.warning(self, "Нет install_easy.sh", "Сначала установите zapret2.")
             return
         for b, pre in self.TERMS:
-            if shutil.which(b):
+            if host_tool(b):
                 cmd = (f"sudo sh {q(script)}; echo; "
                        'read -r -p "Готово. Нажмите Enter, чтобы закрыть…" _')
                 self.log(f"Открываю {b} для install_easy.sh")
                 self.term = QProcess(self)
                 self.term.finished.connect(self._manual_done)
-                self.term.start(b, pre + ["bash", "-c", cmd])
+                argv = host_argv([b] + pre + ["bash", "-c", cmd])
+                self.term.start(argv[0], argv[1:])
                 self.set_busy(True, "Идёт ручная установка в терминале…")
                 self.b_cancel.setEnabled(False)
                 return

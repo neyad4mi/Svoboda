@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>ru.d4mi.anti-rkn</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>anti-rkn</name>
+  <summary>GUI для обхода блокировок на базе zapret2</summary>
+  <developer id="ru.d4mi">
+    <name>d4_mi</name>
+  </developer>
+  <url type="homepage">https://github.com/d4mi/anti-rkn</url>
+  <url type="bugtracker">https://github.com/d4mi/anti-rkn/issues</url>
+  <description>
+    <p>Графическая оболочка anti-rkn управляет обходом DPI-блокировок на базе zapret2
+      (nfqws2, blockcheck2, blockcheckw) и локальным прокси Telegram (tg-ws-proxy).</p>
+    <ul>
+      <li>Диагностика сети: DNS, VPN, файрвол, конфликтующие средства обхода.</li>
+      <li>Установка и обновление zapret2, подбор и проверка стратегий для выбранных сервисов.</li>
+      <li>Управление службой zapret2 с автозапуском и мониторингом доступности.</li>
+      <li>Локальный прокси Telegram со списком резервных прокси.</li>
+      <li>Темы оформления, системный трей и отчёт для багрепорта без секретов.</li>
+    </ul>
+    <p>
+      Приложение не содержит собственных методов обхода: привилегированные действия выполняются
+      через pkexec на хосте, а сторонние компоненты скачиваются из официальных репозиториев GitHub.
+    </p>
+  </description>
+  <launchable type="desktop-id">ru.d4mi.anti-rkn.desktop</launchable>
+  <provides>
+    <binary>anti-rkn</binary>
+  </provides>
+  <categories>
+    <category>Network</category>
+    <category>Settings</category>
+  </categories>
+  <keywords>
+    <keyword>zapret</keyword>
+    <keyword>zapret2</keyword>
+    <keyword>DPI</keyword>
+    <keyword>blockcheck</keyword>
+    <keyword>proxy</keyword>
+    <keyword>VPN</keyword>
+  </keywords>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.6" date="2026-12-27"/>
+  </releases>
+</component>

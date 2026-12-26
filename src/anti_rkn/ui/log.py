@@ -14,7 +14,7 @@ class LogMixin:
         lay = QVBoxLayout(w)
         self.log_view = QPlainTextEdit()
         self.log_view.setReadOnly(True)
-        self.log_view.setMaximumBlockCount(20000)
+        self.log_view.setMaximumBlockCount(10000)
         fnt = QFont("monospace")
         fnt.setStyleHint(QFont.StyleHint.Monospace)
         self.log_view.setFont(fnt)
@@ -27,6 +27,9 @@ class LogMixin:
         self.tabs.addTab(w, "Журнал")
 
     def log(self, text):
+        text = str(text)
+        if len(text) > 8000:
+            text = text[:8000] + " …"
         self.log_view.appendPlainText(f"[{time.strftime('%H:%M:%S')}] {text}")
 
     def save_log(self):

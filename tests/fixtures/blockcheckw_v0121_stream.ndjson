@@ -1,0 +1,6 @@
+{"event":"progress","phase":"scan","done":1,"total":4}
+{"event":"working","protocol":"HTTPS/TLS1.2","args":"--payload=tls_client_hello --lua-desync=multisplit:pos=1,midsld","working":true,"passes_ok":3,"median_latency_ms":115}
+{"event":"working","protocol":"HTTP/2","args":"--payload=http_req --lua-desync=split2","working":true,"passes_ok":1}
+{"event":"working","protocol":"HTTPS/TLS1.3","args":"--payload=tls_client_hello --lua-desync=fake:blob=fake_default_tls:repeats=6","working":true,"passes_ok":3,"median_latency_ms":320}
+{"event":"progress","phase":"check","done":4,"total":4}
+{"event":"neighbours","domain":"discord.com","items":[{"protocol":"HTTPS/TLS1.2","args":"--payload=tls_client_hello --lua-desync=neighbour1"}]}

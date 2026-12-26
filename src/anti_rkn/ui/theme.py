@@ -1,11 +1,10 @@
 """Оформление: «стеклянная» тема, акцентные цвета, QSS и иконки."""
 
 import sys
-from pathlib import Path
 
 from .qt import QColor, QPainter, QPalette, QPen, QPixmap, QPointF, Qt
 
-from ..paths import APP
+from ..paths import CACHE_DIR
 
 
 GREEN, RED, YELLOW, GRAY = "#2ecc71", "#e74c3c", "#f1c40f", "#7f8c8d"
@@ -34,10 +33,10 @@ def rgba(color, a):
 
 
 def make_icons():
-    """Рисует маленькие PNG (галочка, стрелки) для QSS и кладёт в ~/.cache."""
+    """Рисует маленькие PNG (галочка, стрелки) для QSS и кладёт в CACHE_DIR."""
     out = {}
     try:
-        d = Path.home() / ".cache" / APP
+        d = CACHE_DIR
         d.mkdir(parents=True, exist_ok=True)
         specs = {
             "check": (18, [((4.5, 9.5), (7.6, 12.6)), ((7.6, 12.6), (13.6, 5.8))]),

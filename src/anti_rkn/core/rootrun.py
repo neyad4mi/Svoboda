@@ -10,6 +10,8 @@ import os
 import re
 import tempfile
 
+from ..shell import in_flatpak
+
 RUN_DIR = "/run"
 
 _RUNNER = r'''
@@ -43,7 +45,11 @@ def write_script(script):
 def pkexec_argv(path, digest, run_dir=RUN_DIR):
     if not re.fullmatch(r"[0-9a-f]{64}", digest):
         raise ValueError("некорректный SHA-256")
-    return ["pkexec", "sh", "-c", runner(run_dir), "sh", path, digest]
+    argv = ["pkexec", "sh", "-c", runner(run_dir), "sh", path, digest]
+    if in_flatpak():
+        # pkexec нет в песочнице, а скрипт лежит в общем с хостом каталоге (см. paths.prepare_runtime)
+        return ["flatpak-spawn", "--host"] + argv
+    return argv
 
 
 # Шаблон для pkill -f: процесс «sh /run/anti-rkn-XXXXXX.sh» (скрипт, запущенный обёрткой)

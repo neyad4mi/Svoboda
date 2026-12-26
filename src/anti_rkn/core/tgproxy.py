@@ -14,7 +14,7 @@ import time
 
 from ..net import http_bytes
 from ..paths import TGP_BIN, TGP_DIR, TGP_ENV, TGP_UNIT, TGP_UNIT_NAME
-from ..shell import sh
+from ..shell import host_write, hsh, sh
 
 
 TGP_API = "https://api.github.com/repos/valnesfjord/tg-ws-proxy-rs/releases/latest"
@@ -83,21 +83,36 @@ def tgp_fallback_ok(secret):
     return bool(re.fullmatch(r"[0-9a-fA-F]{32,}", secret or ""))
 
 
+_FB_RE = re.compile(r"^([A-Za-z0-9][A-Za-z0-9.\-]{0,252}):(\d{1,5}):([A-Za-z0-9_\-=+/%]{16,})$")
+
+
+def _safe_fallback(entry):
+    """Проверяет запись host:port:secret для env-файла службы (без пробелов/переводов строк)."""
+    m = _FB_RE.fullmatch(entry) if isinstance(entry, str) else None
+    return bool(m and 1 <= int(m[2]) <= 65535)
+
+
 def tgp_write_config(port, secret, fallbacks):
+    port = int(port)
+    if not 1 <= port <= 65535:
+        raise ValueError("некорректный порт локального прокси")
+    if not isinstance(secret, str) or not re.fullmatch(r"[0-9a-fA-F]{32,}", secret):
+        raise ValueError("некорректный секрет локального прокси")
+    safe = [f for f in (fallbacks or []) if _safe_fallback(f)]
     TGP_ENV.parent.mkdir(parents=True, exist_ok=True)
     lines = [f"TG_SECRET={secret}"]
-    if fallbacks:
-        lines.append("TG_MTPROTO_PROXY=" + ",".join(fallbacks))
+    if safe:
+        lines.append("TG_MTPROTO_PROXY=" + ",".join(safe))
     fd = os.open(TGP_ENV, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
     os.chmod(TGP_ENV, 0o600)
-    TGP_UNIT.parent.mkdir(parents=True, exist_ok=True)
-    TGP_UNIT.write_text(
+    host_write(
+        TGP_UNIT,
         "[Unit]\nDescription=anti-rkn: локальный прокси Telegram (tg-ws-proxy)\nAfter=network-online.target\n\n"
         f'[Service]\nExecStart="{TGP_BIN}" --host 127.0.0.1 --port {int(port)} --link-ip 127.0.0.1 --default-domains\n'
         f"EnvironmentFile={TGP_ENV}\nRestart=on-failure\nRestartSec=5\n\n[Install]\nWantedBy=default.target\n",
-        encoding="utf-8")
+        mode=0o644)
 
 
 def tgp_port_open(port, timeout=0.4):
@@ -114,16 +129,16 @@ def tgp_start(port, autostart, fallbacks):
         return False, "tg-ws-proxy не установлен"
     secret = tgp_read_env().get("TG_SECRET") or secrets.token_hex(16)
     tgp_write_config(port, secret, fallbacks)
-    rc, out = sh(["systemctl", "--user", "daemon-reload"], 20)
+    rc, out = hsh(["systemctl", "--user", "daemon-reload"], 20)
     if rc != 0:
         return False, "systemd --user недоступен: " + out[:200]
     if autostart:
-        rc, out = sh(["systemctl", "--user", "enable", "--now", TGP_UNIT_NAME], 30)
+        rc, out = hsh(["systemctl", "--user", "enable", "--now", TGP_UNIT_NAME], 30)
         if rc == 0:
-            sh(["systemctl", "--user", "restart", TGP_UNIT_NAME], 30)    # подхватить новый конфиг, если уже работала
+            hsh(["systemctl", "--user", "restart", TGP_UNIT_NAME], 30)    # подхватить новый конфиг, если уже работала
     else:
-        sh(["systemctl", "--user", "disable", TGP_UNIT_NAME], 20)
-        rc, out = sh(["systemctl", "--user", "restart", TGP_UNIT_NAME], 30)
+        hsh(["systemctl", "--user", "disable", TGP_UNIT_NAME], 20)
+        rc, out = hsh(["systemctl", "--user", "restart", TGP_UNIT_NAME], 30)
     if rc != 0:
         return False, out[:300]
     for _ in range(25):
@@ -134,26 +149,33 @@ def tgp_start(port, autostart, fallbacks):
 
 
 def tgp_stop():
-    return sh(["systemctl", "--user", "disable", "--now", TGP_UNIT_NAME], 30)
+    return hsh(["systemctl", "--user", "disable", "--now", TGP_UNIT_NAME], 30)
 
 
 def tgp_status(port):
     d = {"installed": TGP_BIN.exists(), "active": False, "enabled": False, "listening": False}
     if d["installed"]:
-        d["active"] = sh(["systemctl", "--user", "is-active", TGP_UNIT_NAME], 10)[1].strip() == "active"
-        d["enabled"] = sh(["systemctl", "--user", "is-enabled", TGP_UNIT_NAME], 10)[1].strip() == "enabled"
+        d["active"] = hsh(["systemctl", "--user", "is-active", TGP_UNIT_NAME], 10)[1].strip() == "active"
+        d["enabled"] = hsh(["systemctl", "--user", "is-enabled", TGP_UNIT_NAME], 10)[1].strip() == "enabled"
         d["listening"] = tgp_port_open(port)
     return d
 
 
 def tgp_link(port):
     sec = tgp_read_env().get("TG_SECRET", "")
-    return f"tg://proxy?server=127.0.0.1&port={int(port)}&secret=dd{sec}" if sec else ""
+    if not tgp_fallback_ok(sec):
+        return ""
+    return f"tg://proxy?server=127.0.0.1&port={int(port)}&secret=dd{sec}"
+
+
+_VERDICT_FAIL = re.compile(r"\b(?:fail(?:ed)?|error|timeout|unreachable|refused|dead)\b", re.I)
+_VERDICT_OK = re.compile(r"\bok\b", re.I)
+_LATENCY_MS = re.compile(r"(\d+(?:\.\d+)?)\s*ms\b", re.I)
 
 
 def tgp_verify(cands, timeout=90):
     """Проверка публичных MTProto-прокси самим ядром (tg-ws-proxy --check): {(host, port): ('ok', мс) | ('fail', None)}.
-    Формат вывода разбираем осторожно: строка с адресом и словом OK/FAIL; нераспознанное считаем непроверенным."""
+    Формат вывода разбираем осторожно: строка с точным host:port и словом OK/FAIL; нераспознанное считаем непроверенным."""
     if not TGP_BIN.exists() or not cands:
         return {}
     env = dict(os.environ, TG_MTPROTO_PROXY=",".join(f"{h}:{p}:{s}" for h, p, s in cands))
@@ -161,20 +183,28 @@ def tgp_verify(cands, timeout=90):
         env.pop(k, None)
     try:
         out = subprocess.run([str(TGP_BIN), "--check"], env=env, capture_output=True, text=True, timeout=timeout)
-        text = out.stdout + "\n" + out.stderr
+        text = (out.stdout or "") + "\n" + (out.stderr or "")
     except subprocess.TimeoutExpired as e:
         text = "".join(x.decode("utf-8", "replace") if isinstance(x, bytes) else (x or "") for x in (e.stdout, e.stderr))
     except OSError:
         return {}
     text = re.sub(r"\x1b\[[0-9;]*m", "", text)
+    lines = text.splitlines()
     res = {}
     for h, p, _s in cands:
-        for line in text.splitlines():
-            if f"{h}:{p}" in line.lower() or (h in line.lower() and str(p) in line):
-                if re.search(r"\b(fail|failed|error|timeout)\b", line, re.I):
-                    res[(h, p)] = ("fail", None)
-                elif re.search(r"\bok\b", line, re.I):
-                    m = re.search(r"(\d+(?:\.\d+)?)\s*ms", line, re.I)
-                    res[(h, p)] = ("ok", float(m[1]) if m else None)
+        token = re.escape(f"{h}:{p}")
+        token_re = re.compile(rf"(?<![A-Za-z0-9.\-]){token}(?!\d)", re.I)
+        for line in lines:
+            m = token_re.search(line)
+            if not m:
+                continue
+            # Убираем сам адрес из строки, чтобы «ok» в имени хоста не считался вердиктом.
+            rest = line[:m.start()] + " " + line[m.end():]
+            if _VERDICT_FAIL.search(rest):
+                res[(h, p)] = ("fail", None)
+                break
+            if _VERDICT_OK.search(rest):
+                lm = _LATENCY_MS.search(rest)
+                res[(h, p)] = ("ok", float(lm[1]) if lm else None)
                 break
     return res
