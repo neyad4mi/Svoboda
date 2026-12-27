@@ -1,5 +1,6 @@
 """Значок в системном трее."""
 
+from .icons import app_icon
 from .qt import QAction, QIcon, QMenu, QStyle, QSystemTrayIcon
 
 
@@ -10,9 +11,10 @@ class TrayMixin:
         self.tray = None
         if not QSystemTrayIcon.isSystemTrayAvailable():
             return
-        icon = QIcon.fromTheme("ru.d4mi.svoboda",
-                               QIcon.fromTheme("security-high",
-                                               self.style().standardIcon(QStyle.StandardPixmap.SP_ComputerIcon)))
+        icon = app_icon()
+        if icon.isNull():
+            icon = QIcon.fromTheme("security-high",
+                                   self.style().standardIcon(QStyle.StandardPixmap.SP_ComputerIcon))
         self.setWindowIcon(icon)
         self.tray = QSystemTrayIcon(icon, self)
         m = QMenu()

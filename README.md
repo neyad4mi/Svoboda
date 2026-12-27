@@ -16,7 +16,28 @@ GigaChat 3 Ultra (Сбер) и DeepSeek. Лицензия: [MIT](LICENSE).
 
 ## Установка
 
-### Flatpak (рекомендуется, любой дистрибутив)
+### Arch Linux / CachyOS — быстро, с иконкой в меню
+
+Скачивается только PySide6 из репозитория (~10 МБ), Flatpak и его 400-мегабайтный runtime не нужны.
+Скопируйте команды в терминал:
+
+```sh
+sudo pacman -S --needed git pyside6 polkit curl
+git clone https://github.com/neyad4mi/Svoboda.git
+cd Svoboda
+./install.sh
+```
+
+`install.sh` кладёт приложение в `~/.local/share/svoboda-app`, лаунчер — в `~/.local/bin/svoboda`,
+а ярлык с иконкой — в меню приложений (**Svoboda**), и обновляет кэш KDE. Если ярлык не появился сразу —
+перезайдите в сеанс. Удалить приложение: `./install.sh --uninstall` (настройки и данные пользователя сохраняются).
+
+### Flatpak (для других дистрибутивов)
+
+> [!NOTE]
+> Бандл весит ~54 МБ, а для запуска нужен runtime `org.kde.Platform` (`org.kde.Platform/x86_64/6.11`):
+> ~413 МБ загрузки и ~1,1 ГБ на диске. На медленном соединении первая установка может занять долго.
+> На Arch Linux / CachyOS быстрее способ выше.
 
 Скопируйте команды целиком в терминал:
 
@@ -28,22 +49,14 @@ flatpak install --user -y --bundle /tmp/svoboda.flatpak
 flatpak run ru.d4mi.svoboda
 ```
 
-Для запуска из меню приложений найдите **Svoboda**. Приложению всё равно нужен установленный на хосте
-`zapret2` (его можно поставить из вкладки «Установка» в самой программе) и подтверждение `pkexec`.
+Для запуска из меню приложений найдите **Svoboda**. Если пункт меню или значок не появился:
+перезайдите в сеанс (после первой установки Flatpak KDE должен увидеть `~/.local/share/flatpak/exports/share`)
+и при необходимости выполните `kbuildsycoca6 --noincremental`.
 
-### Arch Linux / CachyOS (из исходников)
-
-```sh
-sudo pacman -S --needed git pyside6 polkit curl
-git clone https://github.com/neyad4mi/Svoboda.git
-cd Svoboda
-./bin/svoboda
-```
+Приложению нужен установленный на хосте `zapret2` (его можно поставить из вкладки «Установка» в самой
+программе) и подтверждение `pkexec`.
 
 ### Сборка Flatpak вручную
-
-Манифест `svoboda.yaml` рассчитан на `org.kde.Platform` / `org.kde.Sdk` 6.11 и ставит PySide6 из
-закреплённых колёс с проверкой SHA-256. Метаданные приложения лежат в `data/`.
 
 Манифест `svoboda.yaml` рассчитан на `org.kde.Platform` / `org.kde.Sdk` 6.11 и ставит PySide6 из
 закреплённых колёс с проверкой SHA-256. Метаданные приложения лежат в `data/`.
