@@ -18,23 +18,57 @@ def wlog(text):
 if "--help" in args:
     if os.environ.get("TEST_STREAM", "1") == "1":
         print("blockcheckw fake\n  --embedded\n  --stream\n  --progress")
+        if "scan" in args:
+            print("  --timeout <TIMEOUT>")
+        if "check" in args:
+            print("  --deadline <DEADLINE>")
     else:
         print("blockcheckw fake\n  --auto")
+    if os.environ.get("TEST_PROGRESS") == "1":
+        print("  --progress")
     sys.exit(0)
 
 sub = "scan" if "scan" in args else ("check" if "check" in args else "status")
 wlog("blockcheckw " + sub + " " + " ".join(args))
 
+# Как clap: флаги подкоманды до самой подкоманды не принимаются.
+if sub in args:
+    stop = args.index(sub)
+    sub_only = {"scan": ("--timeout", "-d", "-p", "--dns"),
+                "check": ("--deadline", "--from-file", "-d", "--take", "--passes", "-o")}
+    if any(a in args[:stop] for a in sub_only.get(sub, ())):
+        sys.stderr.write(f"error: option before {sub}\n")
+        sys.exit(2)
+
 if sub == "scan":
-    print("vanilla scan line")
+    domain = args[args.index("-d") + 1] if "-d" in args else ""
+    std_args = "--payload=tls_client_hello --lua-desync=multisplit:pos=1,midsld"
     if os.environ.get("TEST_SCAN_SLEEP"):
         time.sleep(float(os.environ["TEST_SCAN_SLEEP"]))
+    if os.environ.get("TEST_SCAN_EMPTY") == "1":
+        report = {"schema": 2, "domain": domain, "outcome": "censored", "limit": "deadline",
+                  "working": 0, "total": 0, "strategies": []}
+    else:
+        report = {
+            "schema": 2, "domain": domain, "outcome": "found", "working": 1, "total": 1,
+            "protocols": [{"protocol": "HTTPS/TLS1.2", "total": 1,
+                           "strategies": ["nfqws2 " + std_args]}],
+            "strategies": [{"protocol": "HTTPS/TLS1.2", "args": std_args, "coverage": 1.0}],
+        }
+    print(json.dumps(report))
     sys.exit(0)
 
 if sub != "check":
     sys.exit(0)
 
-sys.stdin.read()
+if "--from-file" in args:
+    try:
+        with open(args[args.index("--from-file") + 1], encoding="utf-8") as f:
+            f.read()
+    except OSError:
+        pass
+else:
+    sys.stdin.read()
 domain = args[args.index("-d") + 1] if "-d" in args else ""
 out = args[args.index("-o") + 1] if "-o" in args else ""
 sd = os.environ.get("TEST_SD", "")

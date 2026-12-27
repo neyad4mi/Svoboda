@@ -100,10 +100,17 @@ class BlockcheckwLoop(LoopBase):
         scan = next(ln for ln in log.splitlines() if ln.startswith("blockcheckw scan"))
         check = next(ln for ln in log.splitlines() if ln.startswith("blockcheckw check"))
         self.assertIn("--embedded", scan)
+        self.assertIn("--progress", scan)
+        self.assertIn("--timeout 15", scan)
+        self.assertLess(scan.index("scan"), scan.index("--timeout"))
+        self.assertNotIn("--stream", scan)
         self.assertIn("--dns auto", scan)
         self.assertNotIn("--deadline", scan)
         self.assertIn("--embedded --stream --progress", check)
-        self.assertIn("--deadline 30", check)
+        self.assertLess(check.index("check"), check.index("--deadline"))
+        dl = int(check.split("--deadline ", 1)[1].split()[0])
+        self.assertGreaterEqual(dl, 1)
+        self.assertLessEqual(dl, 30)
         self.assertIn("--take 3 --passes 2", check)
         self.assertEqual(self.alive(), [])
 
@@ -111,6 +118,7 @@ class BlockcheckwLoop(LoopBase):
         r = self.run_bash(self.bcw_script("bcw_dom srv1 discord.com 0", deadline=0))
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertNotIn("--deadline", self.calls())
+        self.assertNotIn("--timeout", self.calls())
 
     def test_no_stream_help(self):
         r = self.run_bash(self.bcw_script("bcw_dom srv1 discord.com 0"), env={"TEST_STREAM": "0"})
@@ -120,8 +128,36 @@ class BlockcheckwLoop(LoopBase):
         scan = next(ln for ln in log.splitlines() if ln.startswith("blockcheckw scan"))
         check = next(ln for ln in log.splitlines() if ln.startswith("blockcheckw check"))
         self.assertNotIn("--embedded", scan)
+        self.assertNotIn("--embedded", check)
         self.assertNotIn("--stream", check)
+        self.assertNotIn("--progress", scan)
+        self.assertNotIn("--progress", check)
+        self.assertNotIn("--timeout", scan)
+        self.assertNotIn("--deadline", check)
         self.assertIn("--dns system", scan)
+        self.assertEqual(self.alive(), [])
+
+    def test_progress_detected_separately_from_stream(self):
+        r = self.run_bash(self.bcw_script("bcw_dom srv1 discord.com 0"),
+                          env={"TEST_STREAM": "0", "TEST_PROGRESS": "1"})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("BCW_NOSTREAM", r.stdout)
+        log = self.calls()
+        scan = next(ln for ln in log.splitlines() if ln.startswith("blockcheckw scan"))
+        check = next(ln for ln in log.splitlines() if ln.startswith("blockcheckw check"))
+        self.assertIn("--progress", scan)
+        self.assertIn("--progress", check)
+        self.assertNotIn("--embedded", scan)
+        self.assertNotIn("--stream", check)
+        self.assertEqual(self.alive(), [])
+
+    def test_scan_without_strategies_skips_check(self):
+        r = self.run_bash(self.bcw_script("bcw_dom srv1 discord.com 0"),
+                          env={"TEST_SCAN_EMPTY": "1"})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        log = self.calls()
+        self.assertIn("blockcheckw scan", log)
+        self.assertNotIn("blockcheckw check", log)
         self.assertEqual(self.alive(), [])
 
     def test_skip_current_domain_then_next(self):

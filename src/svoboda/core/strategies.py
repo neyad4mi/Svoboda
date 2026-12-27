@@ -73,12 +73,10 @@ def _collect_strategies(obj, out):
             return
         if any(_is_false(obj.get(k)) for k in ("success", "passed", "verified", "pass") if k in obj):
             return
-        outcome = obj.get("outcome")
-        if isinstance(outcome, str) and outcome.strip().lower() in (
-                "nothing_works", "censored", "broken", "not_blocked"):
-            # Отчёт может всё ещё содержать наблюдённые, но нерабочие строки;
-            # ничего рабочего в таком исходе нет (а not_blocked — домен и так доступен).
-            return
+        # Исход отчёта (censored/nothing_works/not_blocked/broken) не отбрасывает
+        # подтверждённые строки: при обрыве по сроку в отчёте уже могут быть рабочие
+        # стратегии, а отчёт check перечисляет все проверенные с working:false.
+        # Нерабочие записи отсекаются точечно выше (working:false, ok:false и т.п.).
         args = obj.get("strategy_args")
         if isinstance(args, list) and args and all(isinstance(x, str) for x in args):
             stats = obj.get("stats")
@@ -116,20 +114,41 @@ def json_strategies(obj, out=None):
 
 
 _FAIL_LINE = re.compile(
-    r'"working"\s*:\s*false|\b(?:fail|failed|not working|nothing_works|censored|broken|not_blocked)\b|✗',
+    r'"working"\s*:\s*false|\b(?:fail|failed|not working|broken)\b|✗',
     re.I,
 )
+# Строка с итогом отчёта (outcome: censored и т.п.) — не стратегия, даже если в ней
+# упомянуты аргументы. Слова censored/nothing_works/not_blocked сами по себе не
+# отбрасывают валидные строки стратегий.
+_OUTCOME_LINE = re.compile(r'^\s*(?:"?(?:outcome|result|verdict)"?\s*[:=])', re.I)
 
 
 def text_strategies(text):
     """Аварийный разбор строк отчёта/ndjson, если JSON целиком не разобрался.
 
-    Строки с явным провалом/нерабочим исходом пропускаются, чтобы не добавить в список
-    заведомо неработающую стратегию.
+    Целый JSON-отчёт и отдельные JSON-строки разбираются как JSON (тогда слова
+    censored/nothing_works/not_blocked в шапке не мешают). В простом тексте строки с
+    явным провалом/итогом пропускаются, чтобы не добавить заведомо неработающую стратегию.
     """
+    raw = str(text or "")
+    stripped = raw.strip()
+    if stripped.startswith(("{", "[")):
+        try:
+            return json_strategies(json.loads(stripped))
+        except ValueError:
+            pass
     out = []
-    for ln in str(text or "").splitlines():
-        if _FAIL_LINE.search(ln):
+    for ln in raw.splitlines():
+        s = ln.strip()
+        if s.startswith("{"):
+            try:
+                obj = json.loads(s)
+            except ValueError:
+                pass
+            else:
+                _collect_strategies(obj, out)
+                continue
+        if _FAIL_LINE.search(ln) or _OUTCOME_LINE.search(ln):
             continue
         a = extract_args(ln)
         if a:

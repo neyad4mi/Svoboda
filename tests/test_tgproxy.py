@@ -45,6 +45,16 @@ class WriteConfig(unittest.TestCase):
         self.assertEqual(self.env.stat().st_mode & 0o777, 0o600)
         unit = (self.tmp / "unit.service").read_text(encoding="utf-8")
         self.assertIn("--port 1080", unit)
+        self.assertNotIn("--default-domains", unit)
+        self.assertIn("--pinned-upstream mtproto,tcp", unit)
+
+    def test_no_fallback_does_not_pin_mtproto(self):
+        tgproxy.tgp_write_config(1443, SECRET, [])
+        unit = (self.tmp / "unit.service").read_text(encoding="utf-8")
+        self.assertIn("--port 1443", unit)
+        self.assertNotIn("--default-domains", unit)
+        self.assertNotIn("--pinned-upstream", unit)
+        self.assertNotIn("TG_MTPROTO_PROXY", self.env.read_text(encoding="utf-8"))
 
     def test_invalid_port_or_secret_rejected(self):
         for port, secret in ((0, SECRET), (65536, SECRET), (443, "short"),
@@ -52,6 +62,33 @@ class WriteConfig(unittest.TestCase):
             with self.subTest(port=port, secret=secret), self.assertRaises(ValueError):
                 tgproxy.tgp_write_config(port, secret, [])
         self.assertFalse(self.env.exists())
+
+
+class Start(unittest.TestCase):
+    def test_disables_legacy_unit_before_start(self):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        binary = tmp / "tg-ws-proxy"
+        binary.write_text("#!/bin/sh\n", encoding="utf-8")
+        binary.chmod(0o755)
+        calls = []
+
+        def fake_hsh(args, timeout=10):
+            calls.append(list(args))
+            return 0, ""
+
+        with mock.patch.object(tgproxy, "TGP_BIN", binary), \
+                mock.patch.object(tgproxy, "TGP_ENV", tmp / "env"), \
+                mock.patch.object(tgproxy, "tgp_write_config") as wc, \
+                mock.patch.object(tgproxy, "tgp_port_open", return_value=True), \
+                mock.patch.object(tgproxy, "hsh", side_effect=fake_hsh):
+            ok, msg = tgproxy.tgp_start(1080, True, [f"h.com:443:{FALLBACK_SECRET}"])
+        self.assertTrue(ok, msg)
+        wc.assert_called_once()
+        old = ["systemctl", "--user", "disable", "--now", "anti-rkn-tg-proxy.service"]
+        self.assertIn(old, calls)
+        self.assertLess(calls.index(old), calls.index(["systemctl", "--user", "daemon-reload"]))
+        self.assertIn(["systemctl", "--user", "enable", "--now", "svoboda-tg-proxy.service"], calls)
 
 
 class Link(unittest.TestCase):

@@ -84,13 +84,47 @@ class JsonStrategies(unittest.TestCase):
             "--payload=tls_client_hello --lua-desync=u1",
             "--payload=tls_client_hello --lua-desync=u2"])
 
-    def test_non_working_outcomes_are_skipped(self):
+    def test_outcomes_do_not_discard_working_rows(self):
         for outcome in ("nothing_works", "censored", "broken", "not_blocked"):
             with self.subTest(outcome=outcome):
                 obj = {"outcome": outcome, "working": 1,
-                       "strategies": [{"args": "--payload=tls_client_hello --lua-desync=x",
-                                       "working": True}]}
-                self.assertEqual(json_strategies(obj), [])
+                       "strategies": [
+                           {"args": "--payload=tls_client_hello --lua-desync=ok",
+                            "working": True},
+                           {"args": "--payload=tls_client_hello --lua-desync=bad",
+                            "working": False}]}
+                self.assertEqual(json_strategies(obj),
+                                 ["--payload=tls_client_hello --lua-desync=ok"])
+
+    def test_deadline_report_keeps_partial_strategies(self):
+        obj = {"outcome": "found", "stopped_at": "deadline", "working": 1, "total": 2,
+               "strategies": [
+                   {"args": "--payload=tls_client_hello --lua-desync=partial",
+                    "working": True},
+                   {"args": "--payload=tls_client_hello --lua-desync=bad",
+                    "working": False}]}
+        self.assertEqual(json_strategies(obj),
+                         ["--payload=tls_client_hello --lua-desync=partial"])
+        self.assertEqual(json_strategies({"outcome": "censored", "limit": "deadline",
+                                          "strategies": []}), [])
+
+    def test_text_fallback_parses_json_report_regardless_of_outcome(self):
+        raw = ('{"outcome": "censored", "limit": "deadline", "strategies": ['
+               '{"args": "--payload=tls_client_hello --lua-desync=x", "working": true},'
+               '{"args": "--payload=tls_client_hello --lua-desync=y", "working": false}]}')
+        self.assertEqual(text_strategies(raw),
+                         ["--payload=tls_client_hello --lua-desync=x"])
+
+    def test_text_fallback_keeps_strategy_when_outcome_word_in_header(self):
+        raw = "\n".join([
+            "Summary for discord.com — outcome: not_blocked",
+            "not_blocked check: nfqws2 --payload=tls_client_hello --lua-desync=good2",
+            "outcome: not_blocked nfqws2 --payload=tls_client_hello --lua-desync=nb",
+            "outcome: censored",
+            "outcome: nothing_works",
+        ])
+        self.assertEqual(text_strategies(raw),
+                         ["--payload=tls_client_hello --lua-desync=good2"])
 
     def test_flat_stream_event(self):
         ev = ('{"event":"working","protocol":"HTTPS/TLS1.2",'

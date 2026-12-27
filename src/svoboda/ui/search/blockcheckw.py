@@ -315,8 +315,13 @@ class BlockcheckwMixin:
             for k in sel:                      # то, что пришло в итоговом отчёте домена, а не по потоку
                 if k in self._bcw_locked or k in self._bcw_picked:
                     continue
-                lists = [l for (kk, _d), l in res.items() if kk == k]
-                if not lists:
+                lists = []
+                for d in SERVICES[k]["bc_domains"]:
+                    l = res.get((k, d))
+                    if not l:                  # отчёт не записан (обрыв по сроку/остановка) — берём поток
+                        l = list(self._bcw_work.get(k, {}).get(d, {}))
+                    lists.append(l)
+                if not any(lists):
                     continue
                 both = [a for a in lists[0] if all(a in l for l in lists[1:])]   # работает на всех доменах сервиса
                 final = list(dict.fromkeys(both or [a for l in lists for a in l]))

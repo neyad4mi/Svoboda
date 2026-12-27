@@ -26,6 +26,7 @@ TGP_TARGETS = {"x86_64": "x86_64-unknown-linux-musl", "amd64": "x86_64-unknown-l
 
 
 TGP_FALLBACK_MAX = 5
+TGP_OLD_UNIT_NAME = "anti-rkn-tg-proxy.service"     # служба прежнего имени до ребрендинга
 
 
 def tgp_install():
@@ -107,10 +108,17 @@ def tgp_write_config(port, secret, fallbacks):
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
     os.chmod(TGP_ENV, 0o600)
+    # --default-domains тянет за собой Cloudflare-домены, которые в РФ часто недоступны:
+    # каждый коннект зависает на минуты, так и не дойдя до рабочих MTProto-прокси.
+    # Без него лестница идёт ws → mtproto → tcp; при наличии проверенных прокси
+    # явно закрепляем mtproto,tcp, чтобы не тратить время на недоступный прямой путь.
+    args = [f'"{TGP_BIN}"', "--host", "127.0.0.1", "--port", str(int(port)), "--link-ip", "127.0.0.1"]
+    if safe:
+        args += ["--pinned-upstream", "mtproto,tcp"]
     host_write(
         TGP_UNIT,
         "[Unit]\nDescription=Svoboda: локальный прокси Telegram (tg-ws-proxy)\nAfter=network-online.target\n\n"
-        f'[Service]\nExecStart="{TGP_BIN}" --host 127.0.0.1 --port {int(port)} --link-ip 127.0.0.1 --default-domains\n'
+        f"[Service]\nExecStart={' '.join(args)}\n"
         f"EnvironmentFile={TGP_ENV}\nRestart=on-failure\nRestartSec=5\n\n[Install]\nWantedBy=default.target\n",
         mode=0o644)
 
@@ -129,6 +137,8 @@ def tgp_start(port, autostart, fallbacks):
         return False, "tg-ws-proxy не установлен"
     secret = tgp_read_env().get("TG_SECRET") or secrets.token_hex(16)
     tgp_write_config(port, secret, fallbacks)
+    # Старая служба прежнего имени могла остаться включённой на другом порту.
+    hsh(["systemctl", "--user", "disable", "--now", TGP_OLD_UNIT_NAME], 30)
     rc, out = hsh(["systemctl", "--user", "daemon-reload"], 20)
     if rc != 0:
         return False, "systemd --user недоступен: " + out[:200]

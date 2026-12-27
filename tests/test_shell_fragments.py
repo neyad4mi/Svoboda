@@ -30,8 +30,17 @@ class Loops(unittest.TestCase):
 
     def test_deadline_is_passed_to_check_only(self):
         loop = scripts.BCW_LOOP
-        self.assertIn('check -d "$2" --take @TAKE@ --passes @PASSES@ --dns "$DNSM" $DL', loop)
-        self.assertNotIn('scan -d "$2" -p @PROTOS@ --dns "$DNSM" $DL', loop)
+        self.assertIn('check --from-file "$TD/s$3.json" -d "$2" --take @TAKE@ --passes @PASSES@ --dns "$DNSM" $DLC', loop)
+        scan = next(ln for ln in loop.splitlines() if "--auto scan" in ln)
+        check = next(ln for ln in loop.splitlines() if "--auto check" in ln)
+        self.assertIn('scan -d "$2" -p @PROTOS@ --dns "$DNSM" $STO', scan)
+        self.assertNotIn("deadline", scan)
+        self.assertNotIn("$DL", scan)
+        self.assertIn("$DLC", check)
+        self.assertNotIn("$DL ", check)
+        # --deadline/--timeout — флаги подкоманд: проверяются в их собственных --help
+        self.assertIn('"$BCW" check --help', loop)
+        self.assertIn('"$BCW" scan --help', loop)
 
     def test_tail_pid_is_guarded(self):
         self.assertIn('[ -n "${TP:-}" ]', scripts.BCW_LOOP)

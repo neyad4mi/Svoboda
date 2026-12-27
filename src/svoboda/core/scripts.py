@@ -37,14 +37,24 @@ BCW_LOOP = r"""
 SD=@SD@
 STOP="$SD/stop"
 SKIP="$SD/skip"
-EMB=""; SFL=""; DL=""; KP="scan"
+EMB=""; SFL=""; PRG=""; STO=""; DL=""; KP="scan"
 HLP=$("$BCW" --help 2>&1)
 if printf '%s' "$HLP" | grep -q -e '--embedded' && printf '%s' "$HLP" | grep -q -e '--stream'; then
-  EMB="--embedded"; SFL="--embedded --stream --progress"; KP="(scan|check)"
-  [ @DEADLINE@ -gt 0 ] && DL="--deadline @DEADLINE@"
+  EMB="--embedded"; SFL="--embedded --stream"; KP="(scan|check)"
   echo "BCW_STREAM"
 else
   echo "BCW_NOSTREAM"
+fi
+if printf '%s' "$HLP" | grep -q -e '--progress'; then
+  PRG="--progress"
+fi
+if [ @DEADLINE@ -gt 0 ]; then
+  # --deadline/--timeout — флаги подкоманд, в общем --help их нет.
+  printf '%s' "$("$BCW" check --help 2>&1)" | grep -q -e '--deadline' && DL="--deadline @DEADLINE@"
+  if printf '%s' "$("$BCW" scan --help 2>&1)" | grep -q -e '--timeout'; then
+    # Скану отдаём половину бюджета: остаток (если скан закончился раньше) достанется check.
+    STO="--timeout $(( (@DEADLINE@ + 1) / 2 ))"
+  fi
 fi
 DNSM=@DNS@
 [ -n "$EMB" ] && [ "$DNSM" = system ] && DNSM=auto
@@ -62,18 +72,37 @@ bcw_dom() {
   rm -f "$SKIP"
   echo "BCW_JOB|$1|$2"
   : > "$TD/e$3"; tail -n +1 -f "$TD/e$3" 2>/dev/null & TP=$!
-  ( "$BCW" $EMB -w @W@ --auto scan -d "$2" -p @PROTOS@ --dns "$DNSM" 2>"$TD/e$3" | \
-    "$BCW" $SFL --auto check -d "$2" --take @TAKE@ --passes @PASSES@ --dns "$DNSM" $DL -o "$TD/o$3.json" ) &
-  PP=$!; KILLED=0
+  T0=$(date +%s)
+  ( "$BCW" $EMB $PRG -w @W@ --auto scan -d "$2" -p @PROTOS@ --dns "$DNSM" $STO >"$TD/s$3.json" 2>>"$TD/e$3"
+    if [ -s "$TD/s$3.json" ] && grep -Eq '"(args|strategy_args|cmd)"' "$TD/s$3.json"; then
+      DLC=""
+      if [ -n "$DL" ]; then
+        REM=$(( @DEADLINE@ - ( $(date +%s) - T0 ) ))
+        [ "$REM" -lt 1 ] && REM=1
+        DLC="--deadline $REM"
+      fi
+      "$BCW" $SFL $PRG --auto check --from-file "$TD/s$3.json" -d "$2" --take @TAKE@ --passes @PASSES@ --dns "$DNSM" $DLC -o "$TD/o$3.json" 2>>"$TD/e$3"
+    fi ) &
+  PP=$!; KILLED=0; KT=0
   while kill -0 "$PP" 2>/dev/null; do
     if [ "$KILLED" = 0 ] && { [ -e "$STOP" ] || [ -e "$SKIP" ] || [ -e "$SD/lock_$1" ]; }; then
-      KILLED=1
+      KILLED=1; KT=0
       if [ -e "$STOP" ] || [ -e "$SD/lock_$1" ]; then echo "BCW_STOPPING"; else echo "BCW_SKIPPING"; fi
       pkill -TERM -f "[b]lockcheckw.* --auto $KP " 2>/dev/null
+      kill -TERM "$PP" 2>/dev/null
+    elif [ "$KILLED" = 1 ]; then
+      KT=$((KT + 1))
+      pkill -TERM -f "[b]lockcheckw.* --auto $KP " 2>/dev/null
+      kill -TERM "$PP" 2>/dev/null
+      if [ "$KT" -ge 10 ]; then
+        pkill -KILL -f "[b]lockcheckw.* --auto $KP " 2>/dev/null
+        kill -KILL "$PP" 2>/dev/null
+      fi
     fi
     sleep 1
   done
   wait "$PP" 2>/dev/null
+  [ "$KILLED" = 1 ] && pkill -KILL -f "[b]lockcheckw.* --auto $KP " 2>/dev/null
   sleep 1
   if [ -n "${TP:-}" ]; then kill "$TP" 2>/dev/null; TP=; fi
   [ "$KILLED" = 1 ] && bcw_cleanup
