@@ -87,13 +87,6 @@ zapret2 и подтверждение pkexec. Временные файлы кл
   Telegram (Rust-порт, MIT). Спасибо за лёгкий и надёжный прокси.
 - **[tg-ws-proxy](https://github.com/Flowseal/tg-ws-proxy)** (**Flowseal**) — оригинальный проект и идея
   локального прокси Telegram. Спасибо за основу.
-- **[Qt for Python / PySide6](https://doc.qt.io/qtforpython-6/)** (**Qt Group**) и
-  **[PyQt6](https://riverbankcomputing.com/software/pyqt/)** (**Riverbank Computing**) — графический интерфейс.
-  Спасибо за отличный инструментарий.
-- **[Python](https://www.python.org/)** (**Python Software Foundation**) — язык, на котором написано приложение.
-  Спасибо за экосистему.
-- **[Flatpak](https://flatpak.org/)** и **[KDE](https://www.kde.org/)** — упаковка и окружение
-  `org.kde.Platform`. Спасибо за удобную доставку приложений в Linux.
 
 Поддержка и внимание к этим проектам — лучшая благодарность их авторам: ставьте звёзды, сообщайте об ошибках
 и помогайте развитию.
