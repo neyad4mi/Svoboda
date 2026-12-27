@@ -16,7 +16,7 @@ GigaChat 3 Ultra (Сбер) и DeepSeek. Лицензия: [MIT](LICENSE).
 
 ## Установка
 
-### Arch Linux / CachyOS — быстро, с иконкой в меню
+### Arch Linux / CachyOS
 
 Скачивается только PySide6 из репозитория (~10 МБ), Flatpak и его 400-мегабайтный runtime не нужны.
 Скопируйте команды в терминал:
